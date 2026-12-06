@@ -521,9 +521,8 @@ input[type=text]:focus, input[type=number]:focus, input:not([type]):focus { bord
 .cycle-step .btn { margin-left: auto; }
 
 /* Faixa de hardware */
-.hw-strip { display: flex; flex-wrap: nowrap; gap: 8px; margin: -4px 0 16px; overflow-x: auto; scrollbar-width: none; }
-.hw-strip::-webkit-scrollbar { display: none; }
-.hw-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: var(--r-full); background: var(--surface-1); border: 1px solid var(--border); color: var(--text-1); font-size: 12px; cursor: pointer; max-width: 100%; }
+.hw-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
+.hw-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: var(--r-full); background: var(--surface-1); border: 1px solid var(--border); color: var(--text-1); font-size: 12px; cursor: pointer; max-width: 100%; }
 .hw-chip:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .hw-chip svg { width: 14px; height: 14px; flex: 0 0 14px; color: var(--text-3); }
 .hw-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

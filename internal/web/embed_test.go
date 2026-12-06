@@ -29,3 +29,30 @@ func TestEmbedIncludesLogoAndIndexAssets(t *testing.T) {
 		t.Error("app.js nao usa logo-48.png")
 	}
 }
+
+// TestUIHardwareStripWrapsAndSimpleScoreNoteCollapses guards two notebook-UI
+// regressions verified in 1280x720 / 1366x768 captures:
+//   - .hw-strip must wrap chips instead of clipping the rightmost hardware
+//     chips behind a hidden horizontal scrollbar;
+//   - Simple mode must collapse rep.scoreNote under the same disclosure
+//     ("Como a nota é calculada") that Advanced mode already uses.
+func TestUIHardwareStripWrapsAndSimpleScoreNoteCollapses(t *testing.T) {
+	root := FS()
+	cssBytes, err := fs.ReadFile(root, "app.css")
+	if err != nil {
+		t.Fatalf("ler app.css: %v", err)
+	}
+	css := string(cssBytes)
+	if !strings.Contains(css, ".hw-strip { display: flex; flex-wrap: wrap;") {
+		t.Error(".hw-strip em app.css deve usar flex-wrap: wrap para nao cortar chips de hardware em 1280x720/1366x768")
+	}
+
+	jsBytes, err := fs.ReadFile(root, "app.js")
+	if err != nil {
+		t.Fatalf("ler app.js: %v", err)
+	}
+	js := string(jsBytes)
+	if got := strings.Count(js, "Como a nota é calculada"); got < 2 {
+		t.Errorf("app.js mostra 'Como a nota é calculada' recolhivel %d vez(es); esperava 2 (modo Simples e modo Avancado)", got)
+	}
+}
