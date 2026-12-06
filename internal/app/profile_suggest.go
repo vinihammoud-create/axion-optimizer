@@ -32,6 +32,11 @@ func (a *App) DetectedProfile(ctx context.Context) profile.Suggestion {
 }
 
 func (a *App) quickHardware(ctx context.Context) *facts.Facts {
+	// When an out-of-process Collector is configured (Windows build), never run
+	// native hardware probes inside the UI process: wait for the isolated scan.
+	if a.Collector != nil {
+		return nil
+	}
 	a.quickMu.Lock()
 	defer a.quickMu.Unlock()
 	if a.quickFacts != nil {
@@ -40,6 +45,10 @@ func (a *App) quickHardware(ctx context.Context) *facts.Facts {
 	if a.P == nil {
 		return nil
 	}
-	a.quickFacts = collect.QuickHardware(ctx, a.P)
+	skip := map[string]bool{}
+	for _, s := range a.skippedParts() {
+		skip[s] = true
+	}
+	a.quickFacts = collect.QuickHardwareWith(ctx, a.P, collect.Options{Skip: skip})
 	return a.quickFacts
 }

@@ -911,6 +911,19 @@
 
   let profileHintDismissed = false;
 
+  function profileMismatchBanner(pr, prof) {
+    const det = pr && pr.detected && pr.detected.profile ? pr.detected : null;
+    if (!det || det.confidence !== 'alta' || det.profile === prof.id || profileHintDismissed) return null;
+    return h('div', { class: 'callout profile-mismatch' },
+      icon('chip'),
+      h('div', { style: { flex: '1', minWidth: 0 } },
+        h('strong', { text: 'Hardware reconhecido: ' + det.machineClass + '.' }),
+        h('span', { class: 'muted', text: ' O perfil ' + det.title + ' costuma combinar melhor com este PC.' })),
+      h('div', { class: 'row wrap', style: { gap: '8px' } },
+        btn('Trocar perfil', () => pickProfile(false), 'sm'),
+        btn('Manter ' + prof.title, () => { profileHintDismissed = true; rerender(); }, 'ghost sm')));
+  }
+
   // pickProfile asks what the PC is used for. first: the one-time question
   // on the first run (no closing without an answer). Resolves true when a
   // profile was saved.
@@ -1063,6 +1076,7 @@
     return h('div', { class: 'page simple' },
       pageHead(prof.scoreTitle, 'Perfil ' + prof.title + ' · analisado ' + ago(st.lastScan) + '. Modo Simples: a nota, o que mais pesa nela e as recomendadas, só com itens sem risco.',
         [btn('Trocar perfil', () => pickProfile(false), 'ghost', 'sliders')]),
+      profileMismatchBanner(pr, prof),
       h('div', { class: 'grid g-hero' },
         h('div', { class: 'card' }, h('h2', null, icon('gauge'), prof.scoreTitle),
           h('div', { class: 'score' }, scoreRing(rep), h('div', null,
@@ -1483,24 +1497,12 @@
         h('div', { class: 'gt' }, h('div', { class: 'gn', text: gm.name, title: gm.name }), h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '2px' } }, badge(gm.launcher, 'outline'), gm.competitive ? badge('competitivo', 'game') : null)),
         isCS2(gm) && gamer ? btn('Perfil CS2', () => go('cs2'), 'game sm') : btn('Ver', () => go('jogos'), 'ghost sm'))))) : null;
 
-    const det = pr && pr.detected && pr.detected.profile ? pr.detected : null;
-    const mismatchHint = (det && det.confidence === 'alta' && det.profile !== prof.id && !profileHintDismissed)
-      ? h('div', { class: 'callout profile-mismatch' },
-        icon('chip'),
-        h('div', { style: { flex: '1', minWidth: 0 } },
-          h('strong', { text: 'Hardware reconhecido: ' + det.machineClass + '.' }),
-          h('span', { class: 'muted', text: ' O perfil ' + det.title + ' costuma combinar melhor com este PC.' })),
-        h('div', { class: 'row wrap', style: { gap: '8px' } },
-          btn('Trocar perfil', () => pickProfile(false), 'sm'),
-          btn('Manter ' + prof.title, () => { profileHintDismissed = true; rerender(); }, 'ghost sm')))
-      : null;
-
     return h('div', { class: 'page home' },
       pageHead('Início', 'Última análise ' + ago(st.lastScan) + ' · perfil ' + prof.title + (offN ? ' · ' + plural(offN, 'ponto fora da nota', 'pontos fora da nota') : ''),
         [btn('Trocar perfil', () => pickProfile(false), 'ghost sm', 'sliders'),
           btn('Exportar relatório', exportReport, 'ghost sm', 'download', { title: 'Página (HTML) ou dados (JSON); anônimo por padrão' })]),
       hwStrip,
-      mismatchHint,
+      profileMismatchBanner(pr, prof),
       h('div', { class: 'grid g-hero' },
         h('div', { class: 'card hero-score' },
           h('div', { class: 'eyebrow', text: prof.scoreTitle }),

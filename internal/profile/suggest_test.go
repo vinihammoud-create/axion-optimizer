@@ -108,6 +108,30 @@ func TestSuggestByHardware(t *testing.T) {
 			wantConf:  "media",
 		},
 		{
+			name: "GPU dedicada com BasicDriver nao vira PC de uso geral",
+			facts: &facts.Facts{
+				CPU:  facts.CPUInfo{Name: "AMD Ryzen 5 5600", Vendor: "AMD", Cores: 6, Threads: 12},
+				GPUs: []facts.GPUInfo{{Name: "NVIDIA GeForce RTX 3060", Vendor: "NVIDIA", BasicDriver: true}},
+				RAM:  facts.RAMInfo{TotalBytes: 8 * gib},
+			},
+			wantProf:  Competitive,
+			wantClass: "Desktop com GPU dedicada",
+			wantConf:  "media",
+		},
+		{
+			name: "iGPU com jogos detectados nao afirma GPU dedicada",
+			facts: &facts.Facts{
+				Power: facts.PowerInfo{IsLaptop: true},
+				CPU:   facts.CPUInfo{Name: "AMD Ryzen 7 7840U", Vendor: "AMD", Cores: 8, Threads: 16},
+				GPUs:  []facts.GPUInfo{{Name: "AMD Radeon 780M Graphics", Vendor: "AMD", Integrated: true}},
+				RAM:   facts.RAMInfo{TotalBytes: 16 * gib},
+			},
+			hints:     Hints{GamesCount: 1},
+			wantProf:  Competitive,
+			wantClass: "Notebook com jogos (GPU integrada)",
+			wantConf:  "media",
+		},
+		{
 			name:      "hardware nao lido nao chuta perfil",
 			facts:     &facts.Facts{},
 			wantProf:  "",

@@ -39,7 +39,7 @@ func Suggest(f *facts.Facts, hints Hints) Suggestion {
 	}
 
 	laptop := f.IsLaptop()
-	hasDiscreteGPU := gpu != nil && !gpu.Integrated && !gpu.Virtual() && !gpu.BasicDriver
+	hasDiscreteGPU := gpu != nil && !gpu.Integrated && !gpu.Virtual()
 	ramGB := float64(f.RAM.TotalBytes) / (1 << 30)
 	maxHz := fastestHz(f)
 	hasGameSignal := hints.GamesCount > 0 || len(f.Gaming.AntiCheats) > 0
@@ -117,6 +117,16 @@ func Suggest(f *facts.Facts, hints Hints) Suggestion {
 			class = "Estação de trabalho"
 		}
 		summary = "Muitos núcleos, bastante memória e GPU dedicada sem monitor gamer ou jogos detectados. O perfil Criação foca em memória, disco, encoder e energia na tomada."
+
+	case !hasDiscreteGPU && hasGameSignal:
+		profID = Competitive
+		conf = "media"
+		if laptop {
+			class = "Notebook com jogos (GPU integrada)"
+		} else {
+			class = "PC com jogos (GPU integrada)"
+		}
+		summary = "Jogos ou anti-cheat detectados em hardware com GPU integrada. O perfil Jogo competitivo inclui ajustes de jogo e rede; se você usa o PC principalmente para trabalho, troque para Trabalho e escritório."
 
 	default:
 		profID = Competitive

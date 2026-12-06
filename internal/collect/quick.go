@@ -8,15 +8,19 @@ import (
 )
 
 // QuickHardware performs a lightweight, read-only pass over the fast hardware
-// probes (CPU, GPU, RAM, board form factor, displays and battery/power status)
-// so first-run profile suggestion can recognize desktop vs notebook and modest
-// vs gaming hardware before a full scan completes. It never writes to the PC
-// and isolates any panic inside a single step.
+// probes (CPU, GPU, RAM, board form factor, displays and battery/power status).
 func QuickHardware(ctx context.Context, p *sys.Platform) *facts.Facts {
+	return QuickHardwareWith(ctx, p, Options{})
+}
+
+// QuickHardwareWith is QuickHardware honoring Options.Skip so parts that
+// previously terminated the collector on this PC are never re-run.
+func QuickHardwareWith(ctx context.Context, p *sys.Platform, opts Options) *facts.Facts {
 	c := &collector{
-		ctx: ctx,
-		p:   p,
-		f:   &facts.Facts{},
+		ctx:  ctx,
+		p:    p,
+		f:    &facts.Facts{},
+		opts: opts,
 	}
 	for _, step := range []struct {
 		name string
@@ -31,6 +35,10 @@ func QuickHardware(ctx context.Context, p *sys.Platform) *facts.Facts {
 	} {
 		if ctx != nil && ctx.Err() != nil {
 			break
+		}
+		if opts.Skip[step.name] {
+			c.f.Unread = append(c.f.Unread, step.name)
+			continue
 		}
 		func() {
 			defer func() {

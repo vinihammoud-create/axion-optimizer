@@ -1,8 +1,11 @@
 package app
 
 import (
+	"context"
 	"testing"
 
+	"axion/internal/collect"
+	"axion/internal/facts"
 	"axion/internal/profile"
 	"axion/internal/sys"
 )
@@ -52,5 +55,19 @@ func TestProfilesEndpointSuggestsByHardware(t *testing.T) {
 	if resp2.Detected.MachineClass != "Notebook de uso geral" {
 		t.Errorf("notebook modesto pré-scan: machineClass = %q, esperava %q",
 			resp2.Detected.MachineClass, "Notebook de uso geral")
+	}
+
+	// Out-of-process Collector configured: pre-scan /api/profiles must not run
+	// in-process probes (preserves Windows collector isolation).
+	_, c3 := setupServer(t)
+	c3.s.App.Collector = func(ctx context.Context, skip []string, progress collect.Progress, mark func(string, bool)) (*facts.Facts, error) {
+		return nil, nil
+	}
+	var resp3 struct {
+		Detected profile.Suggestion `json:"detected"`
+	}
+	c3.json("GET", "/api/profiles", nil, &resp3)
+	if resp3.Detected.Profile != "" || resp3.Detected.Confidence != "baixa" {
+		t.Errorf("com Collector isolado pré-scan não deveria rodar sonda in-process: %+v", resp3.Detected)
 	}
 }
