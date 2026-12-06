@@ -1056,7 +1056,7 @@
             h('div', { class: 'grade ' + gradeClass(rep), text: rep.grade }),
             h('div', { class: 'muted', style: { margin: '4px 0 12px' }, text: rep.summary }),
             unreadNote(rep))),
-          h('div', { class: 'faint tiny', style: { marginTop: '14px' }, text: rep.scoreNote })),
+          h('details', { class: 'note' }, h('summary', { text: 'Como a nota é calculada' }), h('div', { class: 'faint tiny', text: rep.scoreNote }))),
         h('div', { class: 'card' }, h('h2', null, icon('zap'), 'Aplicar recomendadas'),
           h('div', { class: 'sub', text: n ? plural(n, 'ajuste recomendado para o seu PC: sem risco, com evidência e reversível.', 'ajustes recomendados para o seu PC: sem risco, com evidência e reversíveis.') : 'Tudo o que é seguro e recomendado para o seu PC já está aplicado.' }),
           h('div', { class: 'row wrap' }, btn(n ? 'Aplicar recomendadas (' + n + ')' : 'Aplicar recomendadas', solveSafe, 'primary hero', 'zap', { disabled: !n }), btn('Reanalisar', rescan, '', 'refresh'), btn('Exportar relatório', exportReport, '', 'download')),
