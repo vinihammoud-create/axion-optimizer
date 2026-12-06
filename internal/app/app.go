@@ -144,6 +144,10 @@ type App struct {
 	pmWant  atomic.Int32
 	// Collector runs the collection (nil: in this process).
 	Collector Collector
+	// QuickCollector runs only the lightweight pre-scan hardware probe in an
+	// isolated child process on Windows (nil falls back to in-process when
+	// Collector is also nil).
+	QuickCollector func(ctx context.Context, skip []string) (*facts.Facts, error)
 }
 
 // ErrNoScan is returned when data that needs a scan is requested before one.

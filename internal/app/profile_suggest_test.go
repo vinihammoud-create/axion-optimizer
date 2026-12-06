@@ -57,8 +57,8 @@ func TestProfilesEndpointSuggestsByHardware(t *testing.T) {
 			resp2.Detected.MachineClass, "Notebook de uso geral")
 	}
 
-	// Out-of-process Collector configured: pre-scan /api/profiles must not run
-	// in-process probes (preserves Windows collector isolation).
+	// Out-of-process Collector configured without QuickCollector: pre-scan
+	// /api/profiles must not run in-process probes.
 	_, c3 := setupServer(t)
 	c3.s.App.Collector = func(ctx context.Context, skip []string, progress collect.Progress, mark func(string, bool)) (*facts.Facts, error) {
 		return nil, nil
@@ -69,5 +69,37 @@ func TestProfilesEndpointSuggestsByHardware(t *testing.T) {
 	c3.json("GET", "/api/profiles", nil, &resp3)
 	if resp3.Detected.Profile != "" || resp3.Detected.Confidence != "baixa" {
 		t.Errorf("com Collector isolado pré-scan não deveria rodar sonda in-process: %+v", resp3.Detected)
+	}
+
+	// Out-of-process Collector + QuickCollector: pre-scan uses QuickCollector
+	// safely while preserving child-process isolation.
+	m4, c4 := setupServer(t)
+	quickCalls := 0
+	c4.s.App.Collector = func(ctx context.Context, skip []string, progress collect.Progress, mark func(string, bool)) (*facts.Facts, error) {
+		return nil, nil
+	}
+	c4.s.App.QuickCollector = func(ctx context.Context, skip []string) (*facts.Facts, error) {
+		quickCalls++
+		return collect.QuickHardwareWith(ctx, m4.Platform, collect.Options{}), nil
+	}
+	var resp4 struct {
+		Detected profile.Suggestion `json:"detected"`
+	}
+	c4.json("GET", "/api/profiles", nil, &resp4)
+	if quickCalls != 1 || resp4.Detected.Profile != profile.Competitive {
+		t.Errorf("QuickCollector isolado deveria classificar na primeira chamada (calls=%d): %+v", quickCalls, resp4.Detected)
+	}
+
+	// Cancelled context on first read must NOT cache an empty snapshot.
+	_, c5 := setupServer(t)
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	first := c5.s.App.DetectedProfile(cancelled)
+	if first.Confidence != "baixa" {
+		t.Errorf("leitura cancelada deveria devolver confiança baixa, veio %+v", first)
+	}
+	retry := c5.s.App.DetectedProfile(context.Background())
+	if retry.Profile != profile.Competitive || retry.Confidence == "baixa" {
+		t.Errorf("segunda tentativa após cancelamento não deveria reutilizar cache vazio: %+v", retry)
 	}
 }

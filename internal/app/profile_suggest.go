@@ -32,23 +32,37 @@ func (a *App) DetectedProfile(ctx context.Context) profile.Suggestion {
 }
 
 func (a *App) quickHardware(ctx context.Context) *facts.Facts {
-	// When an out-of-process Collector is configured (Windows build), never run
-	// native hardware probes inside the UI process: wait for the isolated scan.
-	if a.Collector != nil {
-		return nil
-	}
 	a.quickMu.Lock()
 	defer a.quickMu.Unlock()
 	if a.quickFacts != nil {
 		return a.quickFacts
 	}
-	if a.P == nil {
+	if ctx.Err() != nil {
+		return nil
+	}
+	skipList := a.skippedParts()
+	if a.QuickCollector != nil {
+		f, err := a.QuickCollector(ctx, skipList)
+		if err != nil || ctx.Err() != nil || f == nil {
+			return nil
+		}
+		a.quickFacts = f
+		return f
+	}
+	// When an out-of-process Collector is configured without QuickCollector
+	// (tests or fallback), never run native hardware probes inside the UI
+	// process: wait for the isolated scan.
+	if a.Collector != nil || a.P == nil {
 		return nil
 	}
 	skip := map[string]bool{}
-	for _, s := range a.skippedParts() {
+	for _, s := range skipList {
 		skip[s] = true
 	}
-	a.quickFacts = collect.QuickHardwareWith(ctx, a.P, collect.Options{Skip: skip})
+	f := collect.QuickHardwareWith(ctx, a.P, collect.Options{Skip: skip})
+	if ctx.Err() != nil || f == nil {
+		return nil
+	}
+	a.quickFacts = f
 	return a.quickFacts
 }
