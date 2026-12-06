@@ -275,4 +275,37 @@ func TestAdvisorAdaptsToEachMachineAndGoal(t *testing.T) {
 			t.Error("item com status error nunca pode entrar em Optional")
 		}
 	})
+
+	t.Run("hibrida Optimus com dGPU em display.inf e zona termica com TempC=-1 nao vira normal", func(t *testing.T) {
+		f := &facts.Facts{
+			OS:  facts.OSInfo{Caption: "Windows 11 Home", Build: 26100, IsWin11: true, SystemDrive: "C:"},
+			CPU: facts.CPUInfo{Name: "Intel Core i5-12450H", Vendor: "Intel", Cores: 8, Threads: 12, IntelGen: 12},
+			GPUs: []facts.GPUInfo{
+				{Name: "Intel UHD Graphics", Vendor: "Intel", Integrated: true},
+				{Name: "Microsoft Basic Display Adapter (NVIDIA)", Vendor: "NVIDIA", Integrated: false, BasicDriver: true},
+			},
+			RAM:     facts.RAMInfo{TotalBytes: 16 * gib},
+			Power:   facts.PowerInfo{IsLaptop: true, ActiveScheme: sys.SchemeBalanced},
+			Thermal: facts.ThermalInfo{ZonesRead: true, Zones: []facts.ThermalZone{{Name: "TZ0", TempC: -1, PassiveLimitRead: false}}},
+		}
+		st := buildStates(t, cat, f, nil)
+		rep := diag.Finalize(diag.Build(f, st), profile.Competitive, nil)
+		plan := advisor.Synthesize(f, rep, st, cat, advisor.Context{
+			ProfileID: profile.Competitive,
+			Goal:      advisor.GoalAuto,
+		})
+
+		if !plan.Machine.DriverBasic || plan.Machine.GPUTopology != "hibrida_optimus" {
+			t.Errorf("deveria preservar hibrida_optimus com DriverBasic=true: %+v", plan.Machine)
+		}
+		if plan.Machine.ThermalState != "nao_lido" {
+			t.Errorf("zona térmica TempC=-1 sem leitura de limite não pode virar normal: %q", plan.Machine.ThermalState)
+		}
+		if !hasBottleneck(plan.Bottlenecks, "video") {
+			t.Errorf("esperava gargalo crítico de driver básico mesmo em topologia híbrida: %+v", plan.Bottlenecks)
+		}
+		if !hasGuided(plan.Guided, "guided.driver") {
+			t.Errorf("esperava ação guided.driver mesmo em topologia híbrida: %+v", plan.Guided)
+		}
+	})
 }

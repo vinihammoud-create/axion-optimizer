@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"axion/internal/advisor"
 	"axion/internal/catalog"
 	"axion/internal/diag"
 	"axion/internal/dpc"
@@ -600,6 +601,9 @@ func (s *Server) routes() http.Handler {
 		}
 		if req.Mode != nil && !ValidMode(*req.Mode) {
 			return nil, fmt.Errorf("%w: modo da interface desconhecido", errBadRequest)
+		}
+		if req.Goal != nil && !advisor.ValidGoal(*req.Goal) {
+			return nil, fmt.Errorf("%w: objetivo desconhecido", errBadRequest)
 		}
 		if req.Profile != nil {
 			if err := s.App.SetProfile(*req.Profile); err != nil {

@@ -192,7 +192,7 @@
   function invalidate() { S.cache = {}; }
   // The server rebuilds the diagnostic after quick changes (startup items,
   // closed programs): drop the cached copy and the counters.
-  function staleDiag() { delete S.cache.report; delete S.cache.facts; refreshState(); }
+  function staleDiag() { delete S.cache.report; delete S.cache.facts; delete S.cache.advisor; refreshState(); }
   // Match reports already announced by a toast (the banner and the counter stay until the report is opened).
   const sessToasted = new Set();
   let sessPoll = null;

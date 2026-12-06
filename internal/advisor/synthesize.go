@@ -96,14 +96,15 @@ func analyzeMachine(f *facts.Facts) MachineProfile {
 	}
 	mp.CPUSpecial = strings.Join(specials, " · ")
 
-	// GPU topology: separate hybrid laptops (iGPU + dGPU) from single GPU.
-	var hasIGPU, hasDGPU, basicOnly bool
+	// GPU topology: separate hybrid laptops (iGPU + dGPU) from single GPU, while
+	// detecting missing drivers independently so hybrid basic-driver setups still flag.
+	var hasIGPU, hasDGPU, hasBasicDriver bool
 	for _, g := range f.GPUs {
 		if g.Virtual() {
 			continue
 		}
 		if g.BasicDriver {
-			basicOnly = true
+			hasBasicDriver = true
 		}
 		if g.Integrated {
 			hasIGPU = true
@@ -112,6 +113,7 @@ func analyzeMachine(f *facts.Facts) MachineProfile {
 		}
 	}
 	primary := f.PrimaryGPU()
+	mp.DriverBasic = hasBasicDriver || (primary != nil && primary.BasicDriver)
 	switch {
 	case hasIGPU && hasDGPU:
 		mp.GPUTopology = "hibrida_optimus"
@@ -121,7 +123,7 @@ func analyzeMachine(f *facts.Facts) MachineProfile {
 		mp.GPUTopology = "dedicada"
 	case hasIGPU:
 		mp.GPUTopology = "integrada"
-	case basicOnly:
+	case hasBasicDriver:
 		mp.GPUTopology = "sem_driver"
 	}
 
@@ -183,18 +185,21 @@ func analyzeMachine(f *facts.Facts) MachineProfile {
 		}
 	}
 
-	// Thermal state: only "normal" when sensors actually answered.
+	// Thermal state: only "normal" when a sensor or zone actually gave a valid reading.
 	hotZone := false
+	hasValidZone := false
 	for _, z := range f.Thermal.Zones {
+		if z.TempC >= 0 || z.PassiveLimitRead {
+			hasValidZone = true
+		}
 		if z.TempC >= 85 {
 			hotZone = true
-			break
 		}
 	}
 	switch {
 	case len(f.Thermal.ThrottledNow()) > 0 || hotZone || f.Nvidia.TempC >= 83:
 		mp.ThermalState = "quente"
-	case (f.Thermal.ZonesRead && len(f.Thermal.Zones) > 0) || f.Thermal.LimitRead || f.Nvidia.TempC > 0:
+	case (f.Thermal.ZonesRead && hasValidZone) || f.Thermal.LimitRead || f.Nvidia.TempC > 0:
 		mp.ThermalState = "normal"
 	}
 
@@ -243,7 +248,7 @@ func detectBottlenecks(f *facts.Facts, rep *diag.Report, mp MachineProfile, ctx 
 			break
 		}
 	}
-	if mp.GPUTopology == "sem_driver" {
+	if mp.DriverBasic || mp.GPUTopology == "sem_driver" {
 		out = append(out, Bottleneck{
 			Axis:     "video",
 			Title:    "Placa de vídeo com driver básico do Windows",
@@ -711,7 +716,7 @@ func buildGuided(f *facts.Facts, mp MachineProfile, bottlenecks []Bottleneck, pr
 	}
 	var out []GuidedAction
 
-	if mp.GPUTopology == "sem_driver" {
+	if mp.DriverBasic || mp.GPUTopology == "sem_driver" {
 		out = append(out, GuidedAction{
 			ID:      "guided.driver",
 			Title:   "Instalar driver oficial da placa de vídeo",

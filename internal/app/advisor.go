@@ -4,7 +4,19 @@ import (
 	"fmt"
 
 	"axion/internal/advisor"
+	"axion/internal/startup"
+	"axion/internal/sys"
 )
+
+func (a *App) startupSuggestCount() int {
+	n := 0
+	for _, it := range startup.List(a.P, sys.TrustedEnv(a.P.Native.Paths())) {
+		if it.Enabled && it.Verdict == startup.Disable {
+			n++
+		}
+	}
+	return n
+}
 
 func (a *App) goal() string {
 	a.mu.RLock()
@@ -49,7 +61,7 @@ func (a *App) Advisor(goalOverride string) (advisor.Report, error) {
 	hasOBS := a.meas != nil && a.meas.OBS != nil
 	a.mu.RUnlock()
 
-	startupSuggest := a.Startup().Suggest
+	startupSuggest := a.startupSuggestCount()
 
 	ctx := advisor.Context{
 		ProfileID:      a.profile().ID,

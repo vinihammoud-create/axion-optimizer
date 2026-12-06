@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"testing"
 
 	"axion/internal/advisor"
@@ -56,5 +57,22 @@ func TestAdvisorAPIEndpointAndGoalPersistence(t *testing.T) {
 	c.json("GET", "/api/advisor", nil, &repAfter)
 	if repAfter.Goal.ID != advisor.GoalStability || repAfter.Profile.ID != profile.Work {
 		t.Errorf("advisor não refletiu perfil/objetivo salvos: profile=%q goal=%q", repAfter.Profile.ID, repAfter.Goal.ID)
+	}
+
+	// Combining a new profile with an invalid goal must return 400 and leave profile unchanged.
+	if code, _ := c.do("POST", "/api/settings", map[string]any{"profile": profile.Creation, "goal": "invalido"}, nil); code != 400 {
+		t.Errorf("profile+goal inválido deveria retornar 400, obtive %d", code)
+	}
+	stUnchanged := c.s.App.Settings()
+	if stUnchanged.Profile != profile.Work || stUnchanged.Goal != advisor.GoalStability {
+		t.Errorf("erro de validação em goal mutou profile/goal indevidamente: %+v", stUnchanged)
+	}
+
+	// Opening /api/advisor must not advance the Startup() "new entries" baseline.
+	if c.s.App.startVisit.started {
+		t.Error("GET /api/advisor acionou startVisit indevidamente")
+	}
+	if _, err := os.Stat(c.s.App.startupSeenPath()); !os.IsNotExist(err) {
+		t.Errorf("GET /api/advisor criou %s sem o usuário abrir Inicialização", c.s.App.startupSeenPath())
 	}
 }

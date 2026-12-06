@@ -92,12 +92,13 @@ type MachineProfile struct {
 	CPUTier       string `json:"cpuTier"`              // alto | medio | modesto | nao_lido
 	CPUSpecial    string `json:"cpuSpecial,omitempty"` // X3D 2 CCDs, Intel híbrida...
 	GPUTopology   string `json:"gpuTopology"`          // dedicada | hibrida_optimus | integrada | sem_driver | nao_lida
-	RAMTier       string `json:"ramTier"`              // folgada | adequada | apertada | critica | nao_lida
-	LiveRAMUsePct int    `json:"liveRamUsePct"`        // 0 when MemoryLists unread
-	StorageTier   string `json:"storageTier"`          // nvme | sata_ssd | hdd | nao_lido
-	LowFreeSpace  bool   `json:"lowFreeSpace"`         // true when system volume < 25 GiB or < 15%
-	NetworkMode   string `json:"networkMode"`          // cabo_gbe | cabo_100m | wifi | nao_lida
-	ThermalState  string `json:"thermalState"`         // normal | quente | nao_lido
+	DriverBasic   bool   `json:"driverBasic,omitempty"`
+	RAMTier       string `json:"ramTier"`       // folgada | adequada | apertada | critica | nao_lida
+	LiveRAMUsePct int    `json:"liveRamUsePct"` // 0 when MemoryLists unread
+	StorageTier   string `json:"storageTier"`   // nvme | sata_ssd | hdd | nao_lido
+	LowFreeSpace  bool   `json:"lowFreeSpace"`  // true when system volume < 25 GiB or < 15%
+	NetworkMode   string `json:"networkMode"`   // cabo_gbe | cabo_100m | wifi | nao_lida
+	ThermalState  string `json:"thermalState"`  // normal | quente | nao_lido
 }
 
 // Bottleneck describes one concrete bottleneck identified on this machine.

@@ -18,6 +18,7 @@ func TestAdaptiveAdvisorAssets(t *testing.T) {
 		"plano: pagePlano",
 		"Plano para este PC",
 		"advisor-goals",
+		"delete S.cache.advisor",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js não contém %q para o plano adaptativo", want)
