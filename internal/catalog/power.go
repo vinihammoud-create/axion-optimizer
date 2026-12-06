@@ -334,21 +334,21 @@ func batteryOverlayOp(guid, label string) tweaks.Op {
 			if err := overlayNeedsBattery(c); err != nil {
 				return nil, err
 			}
-			o, err := c.P.Power.ActiveOverlay()
+			o, err := c.P.Power.ActiveOverlayDC()
 			return overlaySnap{Overlay: norm(o)}, err
 		},
 		InFn: func(c *tweaks.Ctx) (bool, error) {
 			if err := overlayNeedsBattery(c); err != nil {
 				return false, err
 			}
-			o, err := c.P.Power.ActiveOverlay()
+			o, err := c.P.Power.ActiveOverlayDC()
 			return norm(o) == norm(guid), err
 		},
 		ApplyFn: func(c *tweaks.Ctx) error {
 			if err := overlayNeedsBattery(c); err != nil {
 				return err
 			}
-			return c.P.Power.SetActiveOverlay(guid)
+			return c.P.Power.SetActiveOverlayDC(guid)
 		},
 		RestoreFn: func(c *tweaks.Ctx, raw json.RawMessage) error {
 			var s overlaySnap
@@ -358,10 +358,22 @@ func batteryOverlayOp(guid, label string) tweaks.Op {
 			if err := overlayNeedsBattery(c); err != nil {
 				return err
 			}
-			return c.P.Power.SetActiveOverlay(norm(s.Overlay))
+			return c.P.Power.SetActiveOverlayDC(norm(s.Overlay))
 		},
 		CurFn: func(c *tweaks.Ctx) string {
-			o, err := c.P.Power.ActiveOverlay()
+			var (
+				o   string
+				err error
+			)
+			if overlayNeedsBattery(c) != nil {
+				if v, rerr := c.P.Reg.GetValue(`HKLM\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes`, "ActiveOverlayDcPowerScheme"); rerr == nil && v.Exists {
+					o = v.Str
+				} else if rerr != nil {
+					err = rerr
+				}
+			} else {
+				o, err = c.P.Power.ActiveOverlayDC()
+			}
 			if err != nil {
 				return "erro: " + err.Error()
 			}

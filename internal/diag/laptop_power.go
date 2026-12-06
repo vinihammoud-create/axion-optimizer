@@ -93,7 +93,8 @@ func laptopPowerRules(f *facts.Facts, st map[string]tweaks.State, add func(Findi
 	}
 
 	// 3. Modern Standby (S0ix) notebook exposing only Balanced scheme: clear context.
-	if pw.ModernStandbyRead && pw.ModernStandby && !pw.HasScheme(sys.SchemeHighPerformance) {
+	onlyBalanced := len(pw.Schemes) == 1 && strings.EqualFold(pw.Schemes[0].GUID, sys.SchemeBalanced)
+	if pw.ModernStandbyRead && pw.ModernStandby && onlyBalanced {
 		add(Finding{
 			ID:          "power.laptop.modernstandby",
 			Area:        AreaEstab,

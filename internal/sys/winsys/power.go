@@ -39,6 +39,7 @@ const (
 	errorNoMoreItems   = 259
 	powerSchemesKey    = `HKLM\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes`
 	overlayACValueName = "ActiveOverlayAcPowerScheme"
+	overlayDCValueName = "ActiveOverlayDcPowerScheme"
 )
 
 // Power implements sys.Power with powrprof.dll.
@@ -251,6 +252,54 @@ func (p Power) SetActiveOverlay(guid string) error {
 	return p.Reg.SetValue(powerSchemesKey, overlayACValueName, sys.SZ(guidString(g)))
 }
 
+// ActiveOverlayDC implements sys.Power (power mode on battery / DC).
+// Callers for live overlay APIs must verify the device is on battery because
+// Windows' effective-overlay API always inspects the active power source; on
+// older builds without the API it falls back strictly to ActiveOverlayDcPowerScheme.
+func (p Power) ActiveOverlayDC() (string, error) {
+	for _, proc := range []*windows.LazyProc{procPowerGetEffectiveOverlay, procPowerGetActualOverlay} {
+		if proc.Find() != nil {
+			continue
+		}
+		var g windows.GUID
+		r, _, _ := proc.Call(uintptr(unsafe.Pointer(&g)))
+		if r == 0 {
+			s := guidString(g)
+			if s == sys.OverlayBalanced {
+				return "", nil
+			}
+			return s, nil
+		}
+	}
+	v, err := p.Reg.GetValue(powerSchemesKey, overlayDCValueName)
+	if err != nil || !v.Exists {
+		return "", err
+	}
+	s := strings.ToLower(strings.Trim(v.Str, "{} "))
+	if s == sys.OverlayBalanced {
+		s = ""
+	}
+	return s, nil
+}
+
+// SetActiveOverlayDC implements sys.Power (power mode on battery / DC).
+// When the overlay API is unavailable it writes strictly to
+// ActiveOverlayDcPowerScheme without touching AC settings.
+func (p Power) SetActiveOverlayDC(guid string) error {
+	if guid == "" {
+		guid = sys.OverlayBalanced
+	}
+	g, err := parseGUID(guid)
+	if err != nil {
+		return err
+	}
+	if procPowerSetActiveOverlay.Find() == nil {
+		r, _, _ := procPowerSetActiveOverlay.Call(uintptr(unsafe.Pointer(&g)))
+		return powerErr("PowerSetActiveOverlayScheme", r)
+	}
+	return p.Reg.SetValue(powerSchemesKey, overlayDCValueName, sys.SZ(guidString(g)))
+}
+
 // batteryReportingScale matches BATTERY_REPORTING_SCALE in winnt.h.
 type batteryReportingScale struct {
 	Granularity uint32
@@ -298,7 +347,7 @@ type systemPowerCapabilities struct {
 func (Power) ModernStandby() (bool, error) {
 	var spc systemPowerCapabilities
 	r, _, err := procGetPwrCapabilities.Call(uintptr(unsafe.Pointer(&spc)))
-	if r == 0 {
+	if uint8(r) == 0 {
 		if err != nil && !errors.Is(err, syscall.Errno(0)) {
 			return false, fmt.Errorf("GetPwrCapabilities: %w", err)
 		}

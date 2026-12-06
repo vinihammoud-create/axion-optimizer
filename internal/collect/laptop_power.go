@@ -22,13 +22,10 @@ func (c *collector) powerLaptopExtras() {
 	if !pw.IsLaptop {
 		return
 	}
-	// When running on battery, ActiveOverlay() already reflects the DC overlay.
-	if pw.OnBattery {
-		pw.OverlayDC = pw.OverlayAC
-		pw.OverlayAC = normalizeOverlay(c.regStr(keyPowerSchemes, "ActiveOverlayAcPowerScheme"))
-		return
-	}
 	pw.OverlayDC = normalizeOverlay(c.regStr(keyPowerSchemes, "ActiveOverlayDcPowerScheme"))
+	if pw.OnBattery {
+		pw.OverlayAC = normalizeOverlay(c.regStr(keyPowerSchemes, "ActiveOverlayAcPowerScheme"))
+	}
 }
 
 func normalizeOverlay(s string) string {

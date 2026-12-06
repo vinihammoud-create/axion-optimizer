@@ -349,12 +349,13 @@ func (s *Services) Start(name string) error {
 
 // Power is an in-memory power plan store.
 type Power struct {
-	mu      sync.Mutex
-	active  string
-	schemes map[string]string            // guid -> name
-	values  map[string]map[string]uint32 // guid -> "sub/setting/ac|dc" -> value
-	seq     int
-	overlay string
+	mu        sync.Mutex
+	active    string
+	schemes   map[string]string            // guid -> name
+	values    map[string]map[string]uint32 // guid -> "sub/setting/ac|dc" -> value
+	seq       int
+	overlay   string
+	OverlayDC string
 	// AfterDuplicate, when set, runs right after DuplicateScheme creates the
 	// copy (outside the lock): tests use it to simulate the process dying there.
 	AfterDuplicate func(guid string)
@@ -524,6 +525,25 @@ func (p *Power) SetActiveOverlay(g string) error {
 		g = ""
 	}
 	p.overlay = g
+	return nil
+}
+
+// ActiveOverlayDC implements sys.Power.
+func (p *Power) ActiveOverlayDC() (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.OverlayDC, nil
+}
+
+// SetActiveOverlayDC implements sys.Power.
+func (p *Power) SetActiveOverlayDC(g string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	g = strings.ToLower(strings.Trim(g, "{} "))
+	if g == sys.OverlayBalanced {
+		g = ""
+	}
+	p.OverlayDC = g
 	return nil
 }
 

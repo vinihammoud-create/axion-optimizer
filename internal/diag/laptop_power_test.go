@@ -91,4 +91,34 @@ func TestLaptopPowerDiagnostics(t *testing.T) {
 	if x := find(diag.Build(fUnread, nil), "power.laptop.modernstandby"); x != nil {
 		t.Errorf("ModernStandbyRead=false não pode emitir achado verde: %+v", x)
 	}
+
+	// Empty Schemes (failed Schemes() call) or extra OEM plan must NOT emit
+	// the green Balanced-only Modern Standby finding.
+	fEmptySchemes := &facts.Facts{
+		Power: facts.PowerInfo{
+			IsLaptop:          true,
+			ActiveScheme:      sys.SchemeBalanced,
+			Schemes:           nil,
+			ModernStandbyRead: true,
+			ModernStandby:     true,
+		},
+	}
+	if x := find(diag.Build(fEmptySchemes, nil), "power.laptop.modernstandby"); x != nil {
+		t.Errorf("Schemes vazio (falha de enumeração) não pode emitir achado verde: %+v", x)
+	}
+	fOEMScheme := &facts.Facts{
+		Power: facts.PowerInfo{
+			IsLaptop:     true,
+			ActiveScheme: sys.SchemeBalanced,
+			Schemes: []sys.PowerScheme{
+				{GUID: sys.SchemeBalanced, Name: "Equilibrado"},
+				{GUID: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", Name: "OEM Gaming"},
+			},
+			ModernStandbyRead: true,
+			ModernStandby:     true,
+		},
+	}
+	if x := find(diag.Build(fOEMScheme, nil), "power.laptop.modernstandby"); x != nil {
+		t.Errorf("lista com plano OEM extra não deve afirmar que só existe Equilibrado: %+v", x)
+	}
 }

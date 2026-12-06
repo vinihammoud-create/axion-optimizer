@@ -32,6 +32,24 @@ func TestCollectLaptopModernStandbyAndBatteryOverlay(t *testing.T) {
 		t.Errorf("OverlayDC na tomada = %q, want %q", f.Power.OverlayDC, sys.OverlayBestPerformance)
 	}
 
+	// On battery, OverlayDC must come from ActiveOverlayDcPowerScheme even if
+	// ActiveOverlay() reports AC's overlay (e.g. missing overlay API or AC/DC race).
+	m.N.OnBattery = true
+	_ = m.P.SetActiveOverlay(sys.OverlayBestPerformance)
+	if err := m.R.SetValue(keyPower, "ActiveOverlayAcPowerScheme", sys.SZ(sys.OverlayBestPerformance)); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.R.SetValue(keyPower, "ActiveOverlayDcPowerScheme", sys.SZ(sys.OverlayBalanced)); err != nil {
+		t.Fatal(err)
+	}
+	fBat := collect.Collect(context.Background(), m.Platform, nil)
+	if fBat.Power.OverlayDC != "" {
+		t.Errorf("OverlayDC na bateria copiou overlay AC: got %q, want empty Balanced", fBat.Power.OverlayDC)
+	}
+	if fBat.Power.OverlayAC != sys.OverlayBestPerformance {
+		t.Errorf("OverlayAC na bateria = %q, want %q", fBat.Power.OverlayAC, sys.OverlayBestPerformance)
+	}
+
 	// Failed ModernStandby read must stay unread (never false-normal).
 	m2, err := mocksys.New(t.TempDir())
 	if err != nil {
