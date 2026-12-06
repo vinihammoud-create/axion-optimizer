@@ -8,7 +8,7 @@ package collect
 // unread and never means "not managed".
 func (c *collector) management() {
 	m := &c.f.Management
-	rows, err := c.p.WMI.Query(`root\cimv2`, "SELECT PartOfDomain FROM Win32_ComputerSystem")
+	rows, err := c.wmiComputerSystem()
 	switch {
 	case err != nil:
 		c.errf("domínio (Win32_ComputerSystem): %v", err)

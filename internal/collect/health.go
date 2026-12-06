@@ -46,7 +46,7 @@ func (c *collector) health() {
 
 func (c *collector) defender(d *facts.DefenderHealth) {
 	d.SigAgeDays = -1
-	rows, err := c.p.WMI.Query(`root\Microsoft\Windows\Defender`, "SELECT AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AMRunningMode, AntivirusSignatureAge, AntivirusSignatureLastUpdated FROM MSFT_MpComputerStatus")
+	rows, err := c.wmiMpStatus()
 	if err != nil {
 		c.errf("WMI MSFT_MpComputerStatus: %v", err)
 	} else if len(rows) > 0 {
