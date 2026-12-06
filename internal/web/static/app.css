@@ -576,11 +576,18 @@ input[type=text]:focus, input[type=number]:focus, input:not([type]):focus { bord
 .profile .ph { display: flex; align-items: flex-start; gap: 12px; }
 .profile .dot { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; }
 .profile.active .dot { border-color: var(--electric); background: radial-gradient(circle, var(--electric) 0 4px, transparent 5px); }
+.profile .pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .profile .pt { font-weight: 600; font-size: 14px; }
 .profile .ps { color: var(--text-3); font-size: 12px; margin-top: 1px; }
 .profile .pd { display: none; margin: 10px 0 0 28px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
 .profile.active .pd { display: block; }
 .profile .pl .k { color: var(--text-3); }
+.profile-detect {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.profile-detect .pd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.profile-mismatch { margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
 
 /* Achados do diagnóstico */
 .findings { display: grid; gap: 10px; }

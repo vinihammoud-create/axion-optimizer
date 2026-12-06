@@ -909,30 +909,55 @@
   // Pages the simple level opens without leaving it (besides its own screen).
   const SIMPLE_PAGES = ['painel', 'historico'];
 
+  let profileHintDismissed = false;
+
+  function profileMismatchBanner(pr, prof) {
+    const det = pr && pr.detected && pr.detected.profile ? pr.detected : null;
+    if (!det || det.confidence !== 'alta' || det.profile === prof.id || profileHintDismissed) return null;
+    return h('div', { class: 'callout profile-mismatch' },
+      icon('chip'),
+      h('div', { style: { flex: '1', minWidth: 0 } },
+        h('strong', { text: 'Hardware reconhecido: ' + det.machineClass + '.' }),
+        h('span', { class: 'muted', text: ' O perfil ' + det.title + ' costuma combinar melhor com este PC.' })),
+      h('div', { class: 'row wrap', style: { gap: '8px' } },
+        btn('Trocar perfil', () => pickProfile(false), 'sm'),
+        btn('Manter ' + prof.title, () => { profileHintDismissed = true; rerender(); }, 'ghost sm')));
+  }
+
   // pickProfile asks what the PC is used for. first: the one-time question
   // on the first run (no closing without an answer). Resolves true when a
   // profile was saved.
   async function pickProfile(first) {
     let data;
     try { data = await get('profiles', '/api/profiles', true); profileList = data; } catch (e) { toast(e.message, 'bad'); return false; }
-    let chosen = data.current;
+    const det = data.detected && data.detected.profile ? data.detected : null;
+    let chosen = (!data.chosen && det) ? det.profile : data.current;
     return new Promise(resolve => {
       let done = false;
       const cards = new Map();
       const paint = () => cards.forEach((el, id) => { el.classList.toggle('active', id === chosen); el.setAttribute('aria-checked', id === chosen ? 'true' : 'false'); });
       const row = (k, v) => h('div', { class: 'pl' }, h('span', { class: 'k', text: k }), h('span', { text: v }));
       const list = h('div', { class: 'profiles', role: 'radiogroup', 'aria-label': 'Perfil de uso' }, data.profiles.map(p => {
+        const isSug = det && det.profile === p.id;
         const el = h('button', { class: 'profile', type: 'button', role: 'radio', onclick: () => { chosen = p.id; paint(); } },
-          h('div', { class: 'ph' }, h('span', { class: 'dot' }), h('div', null, h('div', { class: 'pt', text: p.title }), h('div', { class: 'ps', text: p.short }))),
+          h('div', { class: 'ph' }, h('span', { class: 'dot' }),
+            h('div', null,
+              h('div', { class: 'pt-row' }, h('span', { class: 'pt', text: p.title }), isSug ? badge('Sugerido para este PC', 'accent') : null),
+              h('div', { class: 'ps', text: p.short }))),
           h('div', { class: 'pd' }, row('Na nota: ', p.scored), row('No 1 clique: ', p.plan), row('A avaliação mede: ', p.measures)));
         cards.set(p.id, el);
         return el;
       }));
       paint();
+      const detectBox = det ? h('div', { class: 'profile-detect' },
+        h('div', { class: 'pd-head' }, icon('chip'), h('strong', { text: 'Reconhecido: ' + det.machineClass }),
+          det.reasons && det.reasons.length ? h('span', { class: 'muted small', text: '· ' + det.reasons.join(' · ') }) : null),
+        det.summary ? h('div', { class: 'small muted', style: { marginTop: '4px' }, text: det.summary }) : null) : null;
       const finish = v => { if (!done) { done = true; m.close(); resolve(v); } };
       const save = btn(first ? 'Continuar' : 'Salvar', async () => {
         save.disabled = true;
         try { await api('POST', '/api/settings', { profile: chosen }); } catch (e) { save.disabled = false; toast(e.message, 'bad'); return; }
+        profileHintDismissed = false;
         invalidate(); await refreshState();
         finish(true);
         // The open page (the score, the cycle, the menu order) follows the new profile at once.
@@ -942,6 +967,7 @@
         title: first ? 'Para que você usa este PC?' : 'Perfil de uso', wide: true, dismiss: !first,
         body: h('div', null,
           h('p', { class: 'small', style: { marginTop: 0 }, text: 'A nota, o que o 1 clique aplica e o que a avaliação completa mede seguem a resposta. O perfil pode ser trocado a qualquer momento; o histórico não muda e nenhuma otimização é aplicada só por trocar.' }),
+          detectBox,
           list,
           h('p', { class: 'small muted', style: { marginBottom: 0 }, text: 'Em notebook, em qualquer perfil, o Axion só recomenda ajustes que valem na tomada e nada que gaste bateria.' })),
         onClose: () => { if (!done) { done = true; resolve(false); } },
@@ -1050,6 +1076,7 @@
     return h('div', { class: 'page simple' },
       pageHead(prof.scoreTitle, 'Perfil ' + prof.title + ' · analisado ' + ago(st.lastScan) + '. Modo Simples: a nota, o que mais pesa nela e as recomendadas, só com itens sem risco.',
         [btn('Trocar perfil', () => pickProfile(false), 'ghost', 'sliders')]),
+      profileMismatchBanner(pr, prof),
       h('div', { class: 'grid g-hero' },
         h('div', { class: 'card' }, h('h2', null, icon('gauge'), prof.scoreTitle),
           h('div', { class: 'score' }, scoreRing(rep), h('div', null,
@@ -1475,6 +1502,7 @@
         [btn('Trocar perfil', () => pickProfile(false), 'ghost sm', 'sliders'),
           btn('Exportar relatório', exportReport, 'ghost sm', 'download', { title: 'Página (HTML) ou dados (JSON); anônimo por padrão' })]),
       hwStrip,
+      profileMismatchBanner(pr, prof),
       h('div', { class: 'grid g-hero' },
         h('div', { class: 'card hero-score' },
           h('div', { class: 'eyebrow', text: prof.scoreTitle }),

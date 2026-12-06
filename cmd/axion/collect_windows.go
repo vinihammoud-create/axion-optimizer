@@ -27,9 +27,17 @@ import (
 // lock, no log file; it gathers the machine profile and writes it to stdout.
 const collectChildFlag = "--axion-coleta"
 
+// collectQuickChildFlag starts Axion to run only the fast pre-scan hardware
+// probe so first-run profile suggestions never run native probes inside the UI.
+const collectQuickChildFlag = "--axion-coleta-rapida"
+
 // collectTimeout ends a collection that stopped answering (a probe that
 // hangs); the part it was in is then set aside like one that crashed.
 const collectTimeout = 4 * time.Minute
+
+// quickCollectTimeout bounds pre-scan hardware identification so /api/profiles
+// never stalls on a slow or hung probe.
+const quickCollectTimeout = 15 * time.Second
 
 // collectMsg is one line of the collection process's output.
 type collectMsg struct {
@@ -72,6 +80,71 @@ func runCollectChild(args []string) int {
 	}})
 	send(collectMsg{T: "facts", Facts: f})
 	return 0
+}
+
+// runQuickCollectChild runs collect.QuickHardwareWith in an isolated child
+// process so pre-scan hardware probes cannot terminate the UI process.
+func runQuickCollectChild(args []string) int {
+	var skip []string
+	if len(args) > 0 {
+		_ = json.Unmarshal([]byte(args[0]), &skip)
+	}
+	set := map[string]bool{}
+	for _, s := range skip {
+		set[s] = true
+	}
+	p, err := winsys.New(filepath.Join(programData(), "Axion"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "plataforma: %v\n", err)
+		return 2
+	}
+	f := collect.QuickHardwareWith(context.Background(), p, collect.Options{Skip: set})
+	if err := json.NewEncoder(os.Stdout).Encode(collectMsg{T: "facts", Facts: f}); err != nil {
+		return 3
+	}
+	return 0
+}
+
+// childQuickCollector executes the quick pre-scan hardware pass in a child
+// Axion process with a bounded timeout.
+func childQuickCollector(exe string) func(context.Context, []string) (*facts.Facts, error) {
+	return func(parent context.Context, skip []string) (*facts.Facts, error) {
+		ctx, cancel := context.WithTimeout(parent, quickCollectTimeout)
+		defer cancel()
+		if skip == nil {
+			skip = []string{}
+		}
+		arg, _ := json.Marshal(skip)
+		//nolint:gosec // G204: relaunches the current Axion executable with a constant flag and JSON skip list.
+		cmd := exec.CommandContext(ctx, exe, collectQuickChildFlag, string(arg))
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return nil, err
+		}
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("iniciar coleta rápida: %w", err)
+		}
+		var result *facts.Facts
+		rd := bufio.NewReaderSize(out, 1<<16)
+		for {
+			line, rerr := rd.ReadBytes('\n')
+			var m collectMsg
+			if len(line) > 0 && json.Unmarshal(line, &m) == nil && m.T == "facts" && m.Facts != nil {
+				result = m.Facts
+			}
+			if rerr != nil {
+				break
+			}
+		}
+		if werr := cmd.Wait(); werr != nil && result == nil {
+			return nil, werr
+		}
+		if result == nil {
+			return nil, errors.New("coleta rápida não retornou fatos")
+		}
+		return result, nil
+	}
 }
 
 // childCollector runs each collection in a separate Axion process (exe). What

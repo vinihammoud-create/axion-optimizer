@@ -96,6 +96,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == collectChildFlag {
 		os.Exit(runCollectChild(os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == collectQuickChildFlag {
+		os.Exit(runQuickCollectChild(os.Args[2:]))
+	}
 	// The uninstaller's question (see activechanges.go): only reads the
 	// history, before the data folder is prepared or anything is written.
 	if len(os.Args) == 2 && os.Args[1] == activeChangesFlag {
@@ -153,6 +156,7 @@ func main() {
 	// fails inside a probe ends that process, not this window.
 	if exe, err := os.Executable(); err == nil {
 		a.Collector = childCollector(exe, dataDir)
+		a.QuickCollector = childQuickCollector(exe)
 	} else {
 		log.Printf("coleta no próprio processo (%v)", err)
 	}
