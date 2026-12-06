@@ -17,13 +17,13 @@ func fmtSec(ms int) string {
 	return strings.Replace(fmt.Sprintf("%.1f s", float64(ms)/1000.0), ".", ",", 1)
 }
 
-func bootMeasurement(f *facts.Facts, add func(Finding)) {
+func bootMeasurement(f *facts.Facts, add func(Finding)) bool {
 	if f == nil || !f.Health.Boot.Read || len(f.Health.Boot.Samples) == 0 {
-		return
+		return false
 	}
 	b := f.Health.Boot.Samples[0]
 	if b.TotalMs <= 0 {
-		return
+		return false
 	}
 	total := b.TotalMs
 	main := b.MainMs
@@ -41,7 +41,7 @@ func bootMeasurement(f *facts.Facts, add func(Finding)) {
 		parts = append(parts, "pós-login (apps na inicialização) "+fmtSec(post))
 	}
 	if f.Boot.FwPOSTms > 0 {
-		parts = append(parts, "BIOS/POST "+fmtSec(f.Boot.FwPOSTms))
+		parts = append(parts, "BIOS/POST (último boot) "+fmtSec(f.Boot.FwPOSTms))
 	}
 	ev := "Último boot registrado pelo Windows (Diagnostics-Performance, evento 100): " + strings.Join(parts, " · ") + "."
 	if !b.At.IsZero() {
@@ -75,7 +75,7 @@ func bootMeasurement(f *facts.Facts, add func(Finding)) {
 			Severity:    SevInfo,
 			Title:       "Inicialização do Windows em " + fmtSec(total),
 			Evidence:    ev,
-			Explanation: "O tempo de pós-login mostra quanto os programas de inicialização demoram após entrar na área de trabalho. Se quiser acelerar, revise a página Inicialização e compare após reiniciar.",
+			Explanation: "O Axion sinaliza como informativo quando o boot passa de 45 s no total ou de 20 s no pós-login, que mostra quanto os programas de inicialização demoram após entrar na área de trabalho. Se quiser acelerar, revise a página Inicialização e compare após reiniciar.",
 			Actions:     act,
 		})
 	default:
@@ -86,4 +86,5 @@ func bootMeasurement(f *facts.Facts, add func(Finding)) {
 			Evidence: ev,
 		})
 	}
+	return true
 }

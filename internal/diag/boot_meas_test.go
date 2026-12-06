@@ -69,8 +69,9 @@ func TestWorkBootTimeMeasurement(t *testing.T) {
 		t.Errorf("perfil competitivo não deveria emitir meas.boot: %+v", x)
 	}
 
-	// Unread boot log must emit nothing.
+	// Unread boot log must emit nothing and add boot time to missing.
 	fUnread := &facts.Facts{
+		Boot: facts.BootInfo{FwPOSTms: 6200},
 		Health: facts.HealthInfo{
 			Boot: facts.BootHealth{
 				Read:    false,
@@ -78,8 +79,47 @@ func TestWorkBootTimeMeasurement(t *testing.T) {
 			},
 		},
 	}
-	fsUnread, _ := diag.Measurement(fUnread, profile.Work, nil, nil)
+	fsUnread, missingUnread := diag.Measurement(fUnread, profile.Work, nil, nil)
 	if x := find(diag.Score(fsUnread), "meas.boot"); x != nil {
 		t.Errorf("Health.Boot.Read=false não pode gerar meas.boot: %+v", x)
 	}
+	if !containsText(missingUnread, "tempo de inicialização") {
+		t.Errorf("Health.Boot.Read=false deveria registrar tempo de inicialização em missing, veio %v", missingUnread)
+	}
+
+	// Post-login > 20 s even with TotalMs <= 45 s must trigger SevInfo, and
+	// firmware POST time must be explicitly labelled as the last boot's metric.
+	fPostBand := &facts.Facts{
+		Boot: facts.BootInfo{FwPOSTms: 5400},
+		Health: facts.HealthInfo{
+			Boot: facts.BootHealth{
+				Read: true,
+				Samples: []facts.BootSample{
+					{At: now, TotalMs: 40000, MainMs: 15000}, // post = 25s (> 20s)
+				},
+			},
+		},
+	}
+	fsPost, missingPost := diag.Measurement(fPostBand, profile.Work, nil, nil)
+	repPost := diag.Score(fsPost)
+	checkCertainty(t, "boot-post-band", repPost.Findings)
+	xPost := find(repPost, "meas.boot")
+	if xPost == nil || xPost.Severity != diag.SevInfo {
+		t.Fatalf("boot 40s com pós-login de 25s deveria emitir meas.boot info, obtive %+v", xPost)
+	}
+	if !strings.Contains(xPost.Evidence, "BIOS/POST (último boot)") {
+		t.Errorf("evidência deveria rotular BIOS/POST como último boot: %s", xPost.Evidence)
+	}
+	if containsText(missingPost, "tempo de inicialização") {
+		t.Errorf("boot medido não deveria constar em missing: %v", missingPost)
+	}
+}
+
+func containsText(list []string, target string) bool {
+	for _, s := range list {
+		if s == target {
+			return true
+		}
+	}
+	return false
 }

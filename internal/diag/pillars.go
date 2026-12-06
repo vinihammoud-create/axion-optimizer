@@ -402,7 +402,9 @@ func Measurement(f *facts.Facts, profileID string, m *Measured, periphs []periph
 			}
 		}
 	} else {
-		bootMeasurement(f, add)
+		if !bootMeasurement(f, add) {
+			missing = append(missing, "tempo de inicialização")
+		}
 	}
 	return fs, missing
 }
