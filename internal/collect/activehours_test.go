@@ -3,6 +3,7 @@ package collect_test
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -67,5 +68,27 @@ func TestActiveHoursPolicyReadErrorIsUnread(t *testing.T) {
 	k := strings.ToLower(collect.KeyActiveHours + "|ActiveHoursStart")
 	if got := counts[k]; got > 1 {
 		t.Errorf("%s foi lido %d vezes numa única coleta; esperava no máximo 1", k, got)
+	}
+}
+
+// TestOversizedQWordDoesNotTriggerSpectreOverride guards against clamping a
+// QWORD above math.MaxInt64 into math.MaxInt64 (whose low bits are 0x3), which
+// would falsely flag FeatureSettingsOverride as disabling Spectre mitigations.
+func TestOversizedQWordDoesNotTriggerSpectreOverride(t *testing.T) {
+	m, err := mocksys.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const keyMem = `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management`
+	if err := m.R.SetValue(keyMem, "FeatureSettingsOverride", sys.QWord(math.MaxUint64-3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.R.SetValue(keyMem, "FeatureSettingsOverrideMask", sys.DWord(3)); err != nil {
+		t.Fatal(err)
+	}
+
+	f := collect.Collect(context.Background(), m.Platform, nil)
+	if f.Residue.SpectreOverride {
+		t.Fatal("QWORD acima de math.MaxInt64 não pode ser convertido em bitmask de SpectreOverride")
 	}
 }

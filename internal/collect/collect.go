@@ -122,7 +122,7 @@ func (c *collector) regIntErr(path, name string, def int64) (int64, error) {
 	switch v.Kind {
 	case sys.RegDWord, sys.RegQWord:
 		if v.Int > math.MaxInt64 {
-			return math.MaxInt64, nil
+			return def, nil
 		}
 		return int64(v.Int), nil
 	case sys.RegSZ, sys.RegExpandSZ:
