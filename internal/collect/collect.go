@@ -46,11 +46,57 @@ const (
 	PartNVDRS = "Perfil do driver NVIDIA › leitura pelo NVAPI (driver de vídeo)"
 )
 
+type wmiCacheEntry struct {
+	done bool
+	rows []sys.WMIRow
+	err  error
+}
+
 type collector struct {
-	ctx  context.Context
-	p    *sys.Platform
-	f    *facts.Facts
-	opts Options
+	ctx         context.Context
+	p           *sys.Platform
+	f           *facts.Facts
+	opts        Options
+	procWMI     wmiCacheEntry
+	compSysWMI  wmiCacheEntry
+	mpStatusWMI wmiCacheEntry
+}
+
+func (c *collector) wmiProcessor() ([]sys.WMIRow, error) {
+	if !c.procWMI.done {
+		rows, err := c.p.WMI.Query(`root\cimv2`,
+			"SELECT Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, VirtualizationFirmwareEnabled FROM Win32_Processor")
+		if err != nil {
+			rows = nil
+			c.errf("WMI Win32_Processor: %v", err)
+		}
+		c.procWMI = wmiCacheEntry{done: true, rows: rows, err: err}
+	}
+	return c.procWMI.rows, c.procWMI.err
+}
+
+func (c *collector) wmiComputerSystem() ([]sys.WMIRow, error) {
+	if !c.compSysWMI.done {
+		rows, err := c.p.WMI.Query(`root\cimv2`,
+			"SELECT Manufacturer, Model, PCSystemType, HypervisorPresent, PartOfDomain FROM Win32_ComputerSystem")
+		if err != nil {
+			rows = nil
+		}
+		c.compSysWMI = wmiCacheEntry{done: true, rows: rows, err: err}
+	}
+	return c.compSysWMI.rows, c.compSysWMI.err
+}
+
+func (c *collector) wmiMpStatus() ([]sys.WMIRow, error) {
+	if !c.mpStatusWMI.done {
+		rows, err := c.p.WMI.Query(`root\Microsoft\Windows\Defender`,
+			"SELECT AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AMRunningMode, AntivirusSignatureAge, AntivirusSignatureLastUpdated FROM MSFT_MpComputerStatus")
+		if err != nil {
+			rows = nil
+		}
+		c.mpStatusWMI = wmiCacheEntry{done: true, rows: rows, err: err}
+	}
+	return c.mpStatusWMI.rows, c.mpStatusWMI.err
 }
 
 // part runs a risky part of a step under its own name: it can be skipped on
@@ -293,7 +339,7 @@ func (c *collector) os() {
 }
 
 func (c *collector) cpu() {
-	rows := c.query(`root\cimv2`, "SELECT Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor")
+	rows, _ := c.wmiProcessor()
 	for _, r := range rows {
 		if c.f.CPU.Name == "" {
 			c.f.CPU.Name = strings.Join(strings.Fields(r.Str("Name")), " ")
@@ -507,7 +553,9 @@ func (c *collector) board() {
 		c.f.Board.BIOSVersion = strings.TrimSpace(rows[0].Str("SMBIOSBIOSVersion"))
 		c.f.Board.BIOSDate = rows[0].Time("ReleaseDate")
 	}
-	if rows := c.query(`root\cimv2`, "SELECT Manufacturer, Model, PCSystemType, HypervisorPresent FROM Win32_ComputerSystem"); len(rows) > 0 {
+	if rows, err := c.wmiComputerSystem(); err != nil {
+		c.errf("WMI Win32_ComputerSystem: %v", err)
+	} else if len(rows) > 0 {
 		c.f.Board.SystemMaker = strings.TrimSpace(rows[0].Str("Manufacturer"))
 		c.f.Board.SystemModel = strings.TrimSpace(rows[0].Str("Model"))
 		c.f.Board.PCSystemType = int(rows[0].Int("PCSystemType"))
@@ -978,7 +1026,7 @@ func (c *collector) security() {
 			s.HypervisorFeatures = append(s.HypervisorFeatures, ft.label)
 		}
 	}
-	if rows := c.query(`root\cimv2`, "SELECT VirtualizationFirmwareEnabled FROM Win32_Processor"); len(rows) > 0 {
+	if rows, err := c.wmiProcessor(); err == nil && len(rows) > 0 {
 		s.VirtualizationFW = rows[0].Bool("VirtualizationFirmwareEnabled")
 	}
 	// With a hypervisor running, Windows reports the firmware virtualization
@@ -988,7 +1036,7 @@ func (c *collector) security() {
 		s.VirtualizationFW = true
 	}
 	s.DefenderRealtime = "unknown"
-	if rows, err := c.p.WMI.Query(`root\Microsoft\Windows\Defender`, "SELECT RealTimeProtectionEnabled FROM MSFT_MpComputerStatus"); err == nil && len(rows) > 0 {
+	if rows, err := c.wmiMpStatus(); err == nil && len(rows) > 0 {
 		if rows[0].Bool("RealTimeProtectionEnabled") {
 			s.DefenderRealtime = "on"
 		} else {
