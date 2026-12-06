@@ -1149,6 +1149,7 @@ func (c *collector) power() {
 			pw.USBSuspendAC = int(v)
 		}
 	}
+	c.powerLaptopExtras()
 }
 
 func (c *collector) nvidia() {

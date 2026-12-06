@@ -30,6 +30,7 @@ var (
 	procPowerGetEffectiveOverlay = modPowrprof.NewProc("PowerGetEffectiveOverlayScheme")
 	procPowerGetActualOverlay    = modPowrprof.NewProc("PowerGetActualOverlayScheme")
 	procPowerSetActiveOverlay    = modPowrprof.NewProc("PowerSetActiveOverlayScheme")
+	procGetPwrCapabilities       = modPowrprof.NewProc("GetPwrCapabilities")
 	procLocalFree                = windows.NewLazySystemDLL("kernel32.dll").NewProc("LocalFree")
 )
 
@@ -248,4 +249,60 @@ func (p Power) SetActiveOverlay(guid string) error {
 	// Builds without the API (older Windows 10): the registry value is what
 	// the power mode is read from there.
 	return p.Reg.SetValue(powerSchemesKey, overlayACValueName, sys.SZ(guidString(g)))
+}
+
+// batteryReportingScale matches BATTERY_REPORTING_SCALE in winnt.h.
+type batteryReportingScale struct {
+	Granularity uint32
+	Capacity    uint32
+}
+
+// systemPowerCapabilities matches SYSTEM_POWER_CAPABILITIES in winnt.h (76 bytes).
+type systemPowerCapabilities struct {
+	PowerButtonPresent        byte
+	SleepButtonPresent        byte
+	LidPresent                byte
+	SystemS1                  byte
+	SystemS2                  byte
+	SystemS3                  byte
+	SystemS4                  byte
+	SystemS5                  byte
+	HiberFilePresent          byte
+	FullWake                  byte
+	VideoDimPresent           byte
+	ApmPresent                byte
+	UpsPresent                byte
+	ThermalControl            byte
+	ProcessorThrottle         byte
+	ProcessorMinThrottle      byte
+	ProcessorMaxThrottle      byte
+	FastSystemS4              byte
+	Hiberboot                 byte
+	WakeAlarmPresent          byte
+	AoAc                      byte
+	DiskSpinDown              byte
+	HiberFileType             byte
+	AoAcConnectivitySupported byte
+	Spare3                    [6]byte
+	SystemBatteriesPresent    byte
+	BatteriesAreShortTerm     byte
+	BatteryScale              [3]batteryReportingScale
+	AcOnLineWake              uint32
+	SoftLidWake               uint32
+	RtcWake                   uint32
+	MinDeviceWakeState        uint32
+	DefaultLowLatencyWake     uint32
+}
+
+// ModernStandby implements sys.Power via GetPwrCapabilities (powrprof.dll).
+func (Power) ModernStandby() (bool, error) {
+	var spc systemPowerCapabilities
+	r, _, err := procGetPwrCapabilities.Call(uintptr(unsafe.Pointer(&spc)))
+	if r == 0 {
+		if err != nil && !errors.Is(err, syscall.Errno(0)) {
+			return false, fmt.Errorf("GetPwrCapabilities: %w", err)
+		}
+		return false, errors.New("GetPwrCapabilities falhou")
+	}
+	return spc.AoAc != 0, nil
 }

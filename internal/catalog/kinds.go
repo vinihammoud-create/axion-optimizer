@@ -98,6 +98,7 @@ func init() {
 	register("feature", func(s featureSpec) tweaks.Op { return featureOp(s.Name, s.Label) })
 	register("display", func(s displaySpec) tweaks.Op { return refreshOp(s.Device, s.Monitor) })
 	register("power-overlay", func(s overlaySpec) tweaks.Op { return overlayOp(s.GUID, s.Label) })
+	register("power-overlay-dc", func(s overlaySpec) tweaks.Op { return batteryOverlayOp(s.GUID, s.Label) })
 	register("registry-merge", func(s dxSpec) tweaks.Op { return dxPrefOp(s.Key, s.ValueName, s.Name, s.Value) })
 	register("registry-layer", func(s layerSpec) tweaks.Op { return layerFlagOp(s.Exe, s.Flag) })
 	register("trim", func(struct{}) tweaks.Op { return trimOnOp() })

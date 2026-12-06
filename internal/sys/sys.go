@@ -353,6 +353,9 @@ type Power interface {
 	// ("" means the default "Balanced"/recommended mode).
 	ActiveOverlay() (string, error)
 	SetActiveOverlay(guid string) error
+	// ModernStandby reports whether the platform uses Modern Standby (S0 low
+	// power idle, SYSTEM_POWER_CAPABILITIES.AoAc).
+	ModernStandby() (bool, error)
 }
 
 // Power mode overlays (Settings > System > Power > Power mode).

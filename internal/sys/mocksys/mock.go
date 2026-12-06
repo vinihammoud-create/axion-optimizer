@@ -358,6 +358,9 @@ type Power struct {
 	// AfterDuplicate, when set, runs right after DuplicateScheme creates the
 	// copy (outside the lock): tests use it to simulate the process dying there.
 	AfterDuplicate func(guid string)
+	// ModernStandbySupported and ModernStandbyErr control ModernStandby() in tests.
+	ModernStandbySupported bool
+	ModernStandbyErr       error
 }
 
 // NewPower seeds the three standard Windows schemes.
@@ -522,6 +525,16 @@ func (p *Power) SetActiveOverlay(g string) error {
 	}
 	p.overlay = g
 	return nil
+}
+
+// ModernStandby implements sys.Power.
+func (p *Power) ModernStandby() (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.ModernStandbyErr != nil {
+		return false, p.ModernStandbyErr
+	}
+	return p.ModernStandbySupported, nil
 }
 
 // DeleteScheme implements sys.Power.

@@ -495,17 +495,20 @@ type GamingInfo struct {
 
 // PowerInfo describes power state.
 type PowerInfo struct {
-	ActiveScheme   string            `json:"activeScheme"`
-	ActiveName     string            `json:"activeName"`
-	Schemes        []sys.PowerScheme `json:"schemes"`
-	OverlayAC      string            `json:"overlayAc"` // power mode overlay GUID ("" = default/balanced)
-	IsLaptop       bool              `json:"isLaptop"`
-	OnBattery      bool              `json:"onBattery"`
-	BatteryPercent int               `json:"batteryPercent"`
-	HibernateOn    bool              `json:"hibernateOn"`
-	FastStartupOn  bool              `json:"fastStartupOn"`
-	CoreParkMinAC  int               `json:"coreParkMinAc"` // -1 unknown
-	USBSuspendAC   int               `json:"usbSuspendAc"`  // -1 unknown
+	ActiveScheme      string            `json:"activeScheme"`
+	ActiveName        string            `json:"activeName"`
+	Schemes           []sys.PowerScheme `json:"schemes"`
+	OverlayAC         string            `json:"overlayAc"` // power mode overlay GUID on AC ("" = default/balanced)
+	OverlayDC         string            `json:"overlayDc,omitempty"`
+	IsLaptop          bool              `json:"isLaptop"`
+	OnBattery         bool              `json:"onBattery"`
+	BatteryPercent    int               `json:"batteryPercent"`
+	ModernStandby     bool              `json:"modernStandby,omitempty"`
+	ModernStandbyRead bool              `json:"modernStandbyRead,omitempty"`
+	HibernateOn       bool              `json:"hibernateOn"`
+	FastStartupOn     bool              `json:"fastStartupOn"`
+	CoreParkMinAC     int               `json:"coreParkMinAc"` // -1 unknown
+	USBSuspendAC      int               `json:"usbSuspendAc"`  // -1 unknown
 }
 
 // HasScheme reports whether a power scheme exists on this machine.
