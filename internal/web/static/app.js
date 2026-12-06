@@ -1077,7 +1077,7 @@
   // goes to a page) are unchanged. `sec` starts a labelled section of the menu.
   const NAV = [
     { id: 'painel', title: 'Início', ic: 'grid', pages: ['painel'], sec: 'Principal' },
-    { id: 'otimizacoes', title: 'Otimizar', ic: 'sliders', pages: ['otimizacoes', 'prova', 'historico'] },
+    { id: 'otimizacoes', title: 'Otimizar', ic: 'sliders', pages: ['otimizacoes', 'plano', 'prova', 'historico'] },
     { id: 'diagnostico', title: 'Diagnóstico', ic: 'pulse', pages: ['diagnostico', 'avaliacao', 'saude'] },
     { id: 'jogos', title: 'Jogos', ic: 'gamepad', pages: ['jogos', 'cs2', 'partidas', 'obs'], sec: 'Jogos e medição' },
     { id: 'medir', title: 'Medir', ic: 'gauge', pages: ['desempenho', 'latencia', 'dpc', 'rede', 'perifericos'] },
@@ -1085,7 +1085,7 @@
     { id: 'sobre', title: 'Sobre', ic: 'info', pages: ['sobre', 'excluidos'] },
   ];
   const TITLES = {
-    painel: 'Início', otimizacoes: 'Otimizações', prova: 'Prova no seu PC', historico: 'Histórico', diagnostico: 'Diagnóstico', avaliacao: 'Avaliação completa',
+    painel: 'Início', otimizacoes: 'Otimizações', plano: 'Plano para este PC', prova: 'Prova no seu PC', historico: 'Histórico', diagnostico: 'Diagnóstico', avaliacao: 'Avaliação completa',
     cs2: 'Counter-Strike 2', jogos: 'Biblioteca de jogos', desempenho: 'Desempenho (FPS)', partidas: 'Relatório da partida', latencia: 'Atraso de entrada', dpc: 'Latência do sistema', obs: 'Live (OBS)', rede: 'Rede e ping',
     saude: 'Saúde do Windows', limpeza: 'Limpeza', drivers: 'Drivers', inicializacao: 'Inicialização', processos: 'Processos', programas: 'Programas', apps: 'Instalar programas',
     perifericos: 'Periféricos', bios: 'Guia de BIOS', sobre: 'Sobre e metodologia', excluidos: 'O que não fazemos',
@@ -1503,6 +1503,11 @@
             h('div', { class: 'bars' }, rep.scores.map(s => h('div', { class: 'bar-row' }, h('span', { class: 'ellipsis', text: s.title }),
               h('div', { class: 'bar ' + areaClass(s) }, h('i', { style: { width: s.score + '%' } })), h('span', { class: 'n', text: String(s.score) }))))))),
       gamesCard,
+      h('div', { class: 'callout advisor-teaser' }, icon('sliders'),
+        h('div', { style: { flex: '1', minWidth: 0 } },
+          h('strong', { text: 'Plano inteligente para este PC' }),
+          h('span', { class: 'muted', text: ' Veja anatomia do hardware, gargalos ativos, proteções e ajustes priorizados para o seu objetivo.' })),
+        btn('Abrir plano para este PC', () => go('plano'), 'sm', 'chevron')),
       h('div', { class: 'eyebrow mt-6', text: 'Outras formas de otimizar' }),
       h('div', { class: 'tiers', style: { marginTop: '0' } },
         tier('Completa', 'Recomendadas + opcionais para você escolher', 'rocket', () => openPlan('completo')),
@@ -4021,6 +4026,159 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Plano para este PC (adaptive machine advisor)
+  // ---------------------------------------------------------------------------
+
+  async function pagePlano() {
+    const rep = await get('advisor', '/api/advisor');
+    const prof = rep.profile || {};
+    const m = rep.machine || {};
+    const goal = rep.goal || {};
+    const goals = rep.goals || [];
+    const rec = rep.recommended || [];
+    const opt = rep.optional || [];
+    const bots = rep.bottlenecks || [];
+    const rails = rep.guardrails || [];
+    const prot = rep.protected || [];
+    const guided = rep.guided || [];
+    const verify = rep.verify || [];
+
+    const setGoal = async id => {
+      if (id === goal.id) return;
+      try {
+        await api('POST', '/api/settings', { goal: id });
+        delete S.cache.advisor;
+        await refreshState();
+        rerender(true);
+      } catch (e) {
+        toast(e.message, 'bad');
+      }
+    };
+
+    const applyAdvisorPlan = includeOpt => {
+      const items = includeOpt ? rec.concat(opt) : rec;
+      openPlan(null, null, {
+        tier: includeOpt ? 'adaptativo-completo' : 'adaptativo',
+        title: 'Plano adaptado: ' + (prof.title || '') + ' · ' + (goal.title || ''),
+        note: rep.summary || '',
+        reboot: !!rep.rebootNeeded,
+        items,
+      });
+    };
+
+    const formLabel = { desktop: 'Desktop', notebook: 'Notebook', nao_lido: 'Forma não lida' }[m.formFactor] || m.formFactor;
+    const gpuLabel = {
+      dedicada: 'GPU dedicada',
+      hibrida_optimus: 'GPU híbrida (iGPU + dedicada)',
+      integrada: 'GPU integrada',
+      sem_driver: 'Sem driver do fabricante',
+      nao_lida: 'GPU não lida',
+    }[m.gpuTopology] || m.gpuTopology;
+    const cpuLabel = { alto: 'CPU alta capacidade', medio: 'CPU intermediária', modesto: 'CPU modesta', nao_lido: 'CPU não lida' }[m.cpuTier] || m.cpuTier;
+    const ramBase = { folgada: 'RAM folgada (32 GB+)', adequada: 'RAM adequada (16 GB+)', apertada: 'RAM apertada (~8 GB)', critica: 'RAM crítica (< 8 GB)', nao_lida: 'RAM não lida' }[m.ramTier] || m.ramTier;
+    const ramLabel = m.liveRamUsePct > 0 ? ramBase + ' · ' + m.liveRamUsePct + '% em uso' : ramBase;
+    const diskLabel = ({ nvme: 'SSD NVMe', sata_ssd: 'SSD SATA', hdd: 'HDD mecânico', nao_lido: 'Disco não lido' }[m.storageTier] || m.storageTier) + (m.lowFreeSpace ? ' (pouco espaço)' : '');
+    const netLabel = { cabo_gbe: 'Cabo Gigabit', cabo_100m: 'Cabo 100 Mb/s', wifi: 'Wi-Fi', nao_lida: 'Rede não lida' }[m.networkMode] || m.networkMode;
+    const thermLabel = { normal: 'Térmica normal', quente: 'Limite térmico ativo', nao_lido: 'Térmica não lida' }[m.thermalState] || m.thermalState;
+
+    const sevBadge = s => s === 'critico' ? badge('crítico', 'bad') : s === 'atencao' ? badge('atenção', 'warn') : badge('nota', 'info');
+    const prioBadge = p => p === 'Prioridade alta' ? badge(p, 'accent') : p === 'Opcional' ? badge(p, 'outline') : badge(p || 'Recomendado', 'ok');
+
+    const goalCard = h('div', { class: 'card mt-4' },
+      h('h2', null, icon('sliders'), 'Objetivo nesta máquina'),
+      h('p', { class: 'small muted', style: { marginTop: '0' }, text: 'O plano se recalcula combinando o perfil "' + (prof.title || '') + '" com o objetivo que você escolher agora.' }),
+      h('div', { class: 'advisor-goals', role: 'radiogroup', 'aria-label': 'Objetivo da otimização' },
+        goals.map(g => h('button', {
+          class: 'advisor-goal' + (g.id === goal.id ? ' active' : ''),
+          type: 'button',
+          role: 'radio',
+          'aria-checked': g.id === goal.id ? 'true' : 'false',
+          onclick: () => setGoal(g.id),
+        },
+          h('div', { class: 'ag-t', text: g.title }),
+          h('div', { class: 'ag-d', text: g.description })))));
+
+    const anatomyCard = h('div', { class: 'card mt-4' },
+      h('h2', null, icon('chip'), 'Anatomia detectada neste PC'),
+      h('p', { class: 'small muted', style: { marginTop: '0' }, text: rep.summary || '' }),
+      h('div', { class: 'row wrap', style: { gap: '8px' } },
+        badge(formLabel, 'outline', m.formFactor === 'notebook' ? 'monitor' : 'chip'),
+        badge(cpuLabel + (m.cpuSpecial ? ' · ' + m.cpuSpecial : ''), m.cpuSpecial ? 'info' : 'outline'),
+        badge(gpuLabel, m.gpuTopology === 'sem_driver' ? 'bad' : m.gpuTopology === 'hibrida_optimus' ? 'info' : 'outline'),
+        badge(ramLabel, m.ramTier === 'critica' ? 'bad' : m.ramTier === 'apertada' ? 'warn' : 'outline'),
+        badge(diskLabel, m.storageTier === 'hdd' ? 'bad' : m.lowFreeSpace ? 'warn' : 'outline'),
+        badge(netLabel, m.networkMode === 'cabo_100m' ? 'warn' : 'outline'),
+        badge(thermLabel, m.thermalState === 'quente' ? 'bad' : m.thermalState === 'normal' ? 'ok' : 'outline')));
+
+    const botsCard = h('div', { class: 'card' },
+      h('h2', null, icon('alert'), 'Gargalos detectados agora (' + bots.length + ')'),
+      bots.length
+        ? h('div', { class: 'stack mt-2' }, bots.map(b => h('div', { class: 'advisor-item' },
+          h('div', { class: 'row between wrap', style: { gap: '8px' } },
+            h('strong', { text: b.title }),
+            sevBadge(b.severity)),
+          b.evidence ? h('div', { class: 'small', style: { marginTop: '4px' }, text: b.evidence }) : null,
+          b.impact ? h('div', { class: 'small muted', style: { marginTop: '2px' }, text: b.impact }) : null)))
+        : h('div', { class: 'callout' }, icon('check'), h('div', { text: 'Nenhum gargalo estrutural detectado nesta leitura.' })));
+
+    const recCard = h('div', { class: 'card' },
+      h('div', { class: 'row between wrap', style: { gap: '8px' } },
+        h('h2', { style: { margin: 0 } }, icon('zap'), 'Ajustes recomendados para este PC (' + rec.length + ')'),
+        h('div', { class: 'row wrap', style: { gap: '8px' } },
+          rec.length ? btn('Revisar e aplicar (' + rec.length + ')', () => applyAdvisorPlan(false), 'primary sm', 'zap') : null,
+          (rec.length + opt.length) ? btn('Incluir opcionais (' + opt.length + ')', () => applyAdvisorPlan(true), 'ghost sm') : null)),
+      rec.length
+        ? h('div', { class: 'stack mt-3' }, rec.map(it => h('div', { class: 'advisor-item' },
+          h('div', { class: 'row between wrap', style: { gap: '8px' } },
+            h('strong', { text: it.title }),
+            h('div', { class: 'row wrap', style: { gap: '6px' } }, prioBadge(it.priority), badge(it.categoryTitle, 'outline'), rebootBadge(it.reboot))),
+          it.summary ? h('div', { class: 'small', style: { marginTop: '4px' }, text: it.summary }) : null,
+          it.whyThisPc ? h('div', { class: 'small muted', style: { marginTop: '2px' }, text: 'Para este PC: ' + it.whyThisPc }) : null)))
+        : h('div', { class: 'callout mt-3' }, icon('check'), h('div', { text: 'Nenhum ajuste seguro pendente para o perfil e objetivo escolhidos.' })));
+
+    const guidedCard = h('div', { class: 'card mt-4' },
+      h('h2', null, icon('wrench'), 'Ações guiadas fora do Registro (' + guided.length + ')'),
+      guided.length
+        ? h('div', { class: 'advisor-grid mt-2' }, guided.map(g => h('div', { class: 'advisor-item' },
+          h('strong', { text: g.title }),
+          h('div', { class: 'small muted', style: { margin: '4px 0 10px' }, text: g.summary }),
+          ROUTES[g.page] ? btn(g.label || 'Abrir', () => go(g.page), 'sm', 'chevron') : null)))
+        : h('div', { class: 'callout' }, icon('check'), h('div', { text: 'Nenhuma ação manual extra necessária agora.' })));
+
+    const protDetails = (rails.length || prot.length)
+      ? h('details', { class: 'card mt-4' },
+        h('summary', null, icon('shield'), 'Proteções ativas para esta máquina (' + rails.length + ' regras · ' + prot.length + ' itens retidos)'),
+        rails.length ? h('div', { class: 'stack mt-3' }, rails.map(r => h('div', { class: 'advisor-item' },
+          h('div', { class: 'row between wrap' }, h('strong', { text: r.title }), badge('proteção', 'info')),
+          h('div', { class: 'small muted', style: { marginTop: '4px' }, text: r.reason + ' ' + r.rule })))) : null,
+        prot.length ? h('div', { class: 'stack mt-3' },
+          h('div', { class: 'eyebrow', text: 'Itens mantidos fora do plano automático' }),
+          prot.map(p => h('div', { class: 'advisor-item' },
+            h('div', { class: 'row between wrap' }, h('strong', { text: p.title }), badge(p.status, p.status === 'bloqueado' ? 'bad' : 'outline')),
+            h('div', { class: 'small muted', style: { marginTop: '4px' }, text: p.reason })))) : null)
+      : null;
+
+    const verifyCard = verify.length
+      ? h('div', { class: 'card mt-4' },
+        h('h2', null, icon('gauge'), 'Como provar o ganho neste PC'),
+        h('div', { class: 'advisor-grid mt-2' }, verify.map(v => h('div', { class: 'advisor-item' },
+          h('strong', { text: v.title }),
+          h('div', { class: 'small muted', style: { margin: '4px 0 10px' }, text: v.detail }),
+          ROUTES[v.page] ? btn('Abrir verificação', () => go(v.page), 'ghost sm', 'chevron') : null))))
+      : null;
+
+    return h('div', { class: 'page advisor-page' },
+      pageHead('Plano para este PC', 'Modelo adaptativo construído a partir da anatomia lida, dos gargalos atuais e do perfil ' + (prof.title || '') + '.',
+        [btn('Trocar perfil', () => pickProfile(false), 'ghost sm', 'sliders'), btn('Todas as otimizações', () => go('otimizacoes'), 'ghost sm', 'chevron')]),
+      goalCard,
+      anatomyCard,
+      h('div', { class: 'grid g2 mt-4' }, botsCard, recCard),
+      guidedCard,
+      protDetails,
+      verifyCard);
+  }
+
+  // ---------------------------------------------------------------------------
   // Command palette (Ctrl+K): any page or action in a few keys
   // ---------------------------------------------------------------------------
 
@@ -4031,7 +4189,7 @@
     cs2: 'cs2 csgo counter strike', desempenho: 'fps quadros frametime presentmon', rede: 'ping dns bufferbloat wifi internet', dpc: 'dpc isr driver latencia', latencia: 'input lag mouse atraso',
     drivers: 'driver nvidia placa de video atualizar', limpeza: 'temp disco arquivos liberar espaco ssd', inicializacao: 'startup boot programas ao ligar', processos: 'tarefas memoria cpu',
     programas: 'desinstalar remover', apps: 'winget instalar', bios: 'xmp resizable bar', perifericos: 'mouse teclado polling hz', obs: 'live stream transmissao', partidas: 'sessao relatorio',
-    otimizacoes: 'tweaks ajustes recomendadas', historico: 'desfazer reverter', excluidos: 'placebo recusa', prova: 'teste antes depois ab', saude: 'sfc dism reparar windows', jogos: 'biblioteca steam epic',
+    otimizacoes: 'tweaks ajustes recomendadas', plano: 'inteligente adaptativo objetivo bateria desempenho gargalos protecoes', historico: 'desfazer reverter', excluidos: 'placebo recusa', prova: 'teste antes depois ab', saude: 'sfc dism reparar windows', jogos: 'biblioteca steam epic',
   };
 
   async function openPalette() {
@@ -4106,7 +4264,7 @@
   // Router and boot
   // ---------------------------------------------------------------------------
 
-  const ROUTES = { saude: pageSaude, painel: pagePainel, avaliacao: pageAvaliacao, apps: pageApps, diagnostico: pageDiag, otimizacoes: pageOpt, prova: pageProva, cs2: pageCS2, jogos: pageGames, desempenho: pagePerf, partidas: pagePartidas, latencia: pageLatencia, dpc: pageDpc, obs: pageObs, rede: pageRede, perifericos: pagePerif, drivers: pageDrivers, limpeza: pageLimpeza, inicializacao: pageStartup, processos: pageProcesses, programas: pagePrograms, bios: pageBios, historico: pageHist, excluidos: pageExcl, sobre: pageSobre };
+  const ROUTES = { saude: pageSaude, painel: pagePainel, avaliacao: pageAvaliacao, apps: pageApps, diagnostico: pageDiag, otimizacoes: pageOpt, plano: pagePlano, prova: pageProva, cs2: pageCS2, jogos: pageGames, desempenho: pagePerf, partidas: pagePartidas, latencia: pageLatencia, dpc: pageDpc, obs: pageObs, rede: pageRede, perifericos: pagePerif, drivers: pageDrivers, limpeza: pageLimpeza, inicializacao: pageStartup, processos: pageProcesses, programas: pagePrograms, bios: pageBios, historico: pageHist, excluidos: pageExcl, sobre: pageSobre };
   let renderSeq = 0;
   let lastPage = '';
 
