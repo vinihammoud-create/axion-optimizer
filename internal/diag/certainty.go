@@ -44,22 +44,24 @@ var certRules = map[string]string{
 	"axion.drift":       CertConfirmed,
 
 	// Monitor, memory, processor.
-	"display.refresh.*":      CertConfirmed, // the driver lists the faster mode
-	"display.refresh.*:info": CertPossible,  // on battery the notebook may lower it on purpose
-	"ram.xmp:warning":        CertConfirmed, // the part number states the rated speed
-	"ram.xmp":                CertPossible,  // the rating is unknown: only a hint
-	"ram.single":             CertConfirmed,
-	"ram.samechannel":        CertPossible, // read from the slot labels, which boards fill in their own way
-	"ram.low":                CertPossible, // 16 GB is the Axion's criterion
-	"cpu.x3d.single":         CertNormal,
-	"cpu.x3d.dual":           CertConfirmed,
-	"cpu.hybrid.win10":       CertConfirmed,
-	"cpu.intel.vmin":         CertConfirmed, // microcode against Intel's published fix
-	"cpu.am5.soc":            CertPossible,  // inferred from the BIOS date
-	"power.battery":          CertConfirmed,
-	"power.plans.dup":        CertConfirmed,
-	"proc.background":        CertPossible,
-	"startup.many":           CertPossible, // 9 programs is the Axion's line
+	"display.refresh.*":       CertConfirmed, // the driver lists the faster mode
+	"display.refresh.*:info":  CertPossible,  // on battery the notebook may lower it on purpose
+	"ram.xmp:warning":         CertConfirmed, // the part number states the rated speed
+	"ram.xmp":                 CertPossible,  // the rating is unknown: only a hint
+	"ram.single":              CertConfirmed,
+	"ram.samechannel":         CertPossible,  // read from the slot labels, which boards fill in their own way
+	"ram.low":                 CertPossible,  // 16 GB is the Axion's criterion
+	"ram.system.low:critical": CertConfirmed, // below Microsoft's published 4 GB minimum (Teams/VS)
+	"ram.system.low":          CertPossible,  // 4–7.5 GB depends on open tabs and apps
+	"cpu.x3d.single":          CertNormal,
+	"cpu.x3d.dual":            CertConfirmed,
+	"cpu.hybrid.win10":        CertConfirmed,
+	"cpu.intel.vmin":          CertConfirmed, // microcode against Intel's published fix
+	"cpu.am5.soc":             CertPossible,  // inferred from the BIOS date
+	"power.battery":           CertConfirmed,
+	"power.plans.dup":         CertConfirmed,
+	"proc.background":         CertPossible,
+	"startup.many":            CertPossible, // 9 programs is the Axion's line
 
 	// Storage.
 	"disk.health.*":         CertConfirmed,
