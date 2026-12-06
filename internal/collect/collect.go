@@ -107,20 +107,31 @@ func (c *collector) regStr(path, name string) string {
 }
 
 func (c *collector) regInt(path, name string, def int64) int64 {
+	n, _ := c.regIntErr(path, name, def)
+	return n
+}
+
+func (c *collector) regIntErr(path, name string, def int64) (int64, error) {
 	v, err := c.p.Reg.GetValue(path, name)
-	if err != nil || !v.Exists {
-		return def
+	if err != nil {
+		return def, err
+	}
+	if !v.Exists {
+		return def, nil
 	}
 	switch v.Kind {
 	case sys.RegDWord, sys.RegQWord:
-		return int64(v.Int)
+		if v.Int > math.MaxInt64 {
+			return math.MaxInt64, nil
+		}
+		return int64(v.Int), nil
 	case sys.RegSZ, sys.RegExpandSZ:
 		n, err := strconv.ParseInt(strings.TrimSpace(v.Str), 10, 64)
 		if err == nil {
-			return n
+			return n, nil
 		}
 	}
-	return def
+	return def, nil
 }
 
 // Collect gathers the full machine profile. It never fails: individual step
@@ -224,22 +235,25 @@ func (c *collector) os() {
 	}
 	f.OS.IsWin11 = f.OS.Build >= 22000
 	f.OS.Firmware = c.p.Native.FirmwareType()
-	f.OS.ActiveHoursStart = int(c.regInt(KeyActiveHours, "ActiveHoursStart", -1))
-	f.OS.ActiveHoursEnd = int(c.regInt(KeyActiveHours, "ActiveHoursEnd", -1))
-	f.OS.ActiveHoursAuto = int(c.regInt(KeyActiveHours, "SmartActiveHoursState", -1))
-	if c.regInt(KeyActiveHoursPolicy, "SetActiveHours", 0) == 1 {
-		f.OS.ActiveHoursPolicy = true
-		f.OS.ActiveHoursPolicyStart = int(c.regInt(KeyActiveHoursPolicy, "ActiveHoursStart", -1))
-		f.OS.ActiveHoursPolicyEnd = int(c.regInt(KeyActiveHoursPolicy, "ActiveHoursEnd", -1))
-	}
 	// regInt answers the default both for "absent" and for a read that
-	// failed: the second must not become "not set by you".
+	// failed: use regIntErr so a failed read is never treated as "not set"
+	// or as a valid policy window, and each value is read only once.
 	f.OS.ActiveHoursRead = true
-	for _, v := range [][2]string{{KeyActiveHours, "ActiveHoursStart"}, {KeyActiveHours, "ActiveHoursEnd"}, {KeyActiveHours, "SmartActiveHoursState"}, {KeyActiveHoursPolicy, "SetActiveHours"}} {
-		if _, err := c.p.Reg.GetValue(v[0], v[1]); err != nil {
+	readAH := func(path, name string, def int64) int {
+		v, err := c.regIntErr(path, name, def)
+		if err != nil {
 			f.OS.ActiveHoursRead = false
-			c.errf("horário ativo (%s): %v", v[1], err)
+			c.errf("horário ativo (%s): %v", name, err)
 		}
+		return int(v)
+	}
+	f.OS.ActiveHoursStart = readAH(KeyActiveHours, "ActiveHoursStart", -1)
+	f.OS.ActiveHoursEnd = readAH(KeyActiveHours, "ActiveHoursEnd", -1)
+	f.OS.ActiveHoursAuto = readAH(KeyActiveHours, "SmartActiveHoursState", -1)
+	if readAH(KeyActiveHoursPolicy, "SetActiveHours", 0) == 1 {
+		f.OS.ActiveHoursPolicy = true
+		f.OS.ActiveHoursPolicyStart = readAH(KeyActiveHoursPolicy, "ActiveHoursStart", -1)
+		f.OS.ActiveHoursPolicyEnd = readAH(KeyActiveHoursPolicy, "ActiveHoursEnd", -1)
 	}
 	if ts := c.regInt(keyNTCurrent, "InstallDate", 0); ts > 0 {
 		f.OS.InstallDate = time.Unix(ts, 0)
