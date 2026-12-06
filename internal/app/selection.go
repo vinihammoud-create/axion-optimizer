@@ -212,6 +212,9 @@ func (a *App) selectionPlan(ids []string) SelectionImport {
 		case s.Status == "on":
 			skip(id, t.Title, "já está ativa neste PC")
 			continue
+		case s.Status == "error":
+			skip(id, t.Title, "não foi possível ler o estado atual neste PC")
+			continue
 		case s.Rec.Level == tweaks.RecBlocked:
 			skip(id, t.Title, "bloqueada neste PC: "+s.Rec.Reason)
 			continue
