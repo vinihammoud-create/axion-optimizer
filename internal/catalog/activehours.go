@@ -78,8 +78,12 @@ func ActiveHoursProvider(id string, f *facts.Facts) *tweaks.Tweak {
 			}
 		},
 		Applicable: func(f *facts.Facts) (bool, string) {
-			if f.OS.ActiveHoursPolicy {
-				return false, fmt.Sprintf("uma política de grupo fixa o horário ativo (das %02d:00 às %02d:00); o valor das Configurações é ignorado", f.OS.ActiveHoursPolicyStart, f.OS.ActiveHoursPolicyEnd)
+			if f != nil && f.OS.ActiveHoursPolicy {
+				if f.OS.ActiveHoursPolicyStart >= 0 && f.OS.ActiveHoursPolicyStart <= 23 &&
+					f.OS.ActiveHoursPolicyEnd >= 0 && f.OS.ActiveHoursPolicyEnd <= 23 {
+					return false, fmt.Sprintf("uma política de grupo fixa o horário ativo (das %02d:00 às %02d:00); o valor das Configurações é ignorado", f.OS.ActiveHoursPolicyStart, f.OS.ActiveHoursPolicyEnd)
+				}
+				return false, "uma política de grupo fixa o horário ativo; o valor das Configurações é ignorado"
 			}
 			return true, ""
 		},
