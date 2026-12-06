@@ -119,6 +119,35 @@ func powerTweaks() []*tweaks.Tweak {
 			},
 		},
 		{
+			ID: "power.mode.battery.balanced", Category: "energia", Title: "Modo de energia \"Equilibrado\" (na bateria)",
+			Summary: "Coloca o Modo de energia do notebook em \"Equilibrado\" quando está na bateria, preservando autonomia sem alterar o modo na tomada.",
+			Detail: "Equivale a Configurações > Sistema > Energia e bateria > Modo de energia = Equilibrado (sobreposição padrão sobre o plano Equilibrado) enquanto o notebook está na bateria. " +
+				"A API PowerSetActiveOverlayScheme grava o modo da fonte de energia em uso, por isso este ajuste só se aplica e se desfaz na bateria, garantindo que o modo na tomada nunca seja alterado por engano.",
+			Evidence: tweaks.EvMedium, Sources: []tweaks.Source{srcPowerSlider, srcModernStandbyCat},
+			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootNone, Tags: []string{"estabilidade"}, OneClick: true,
+			Applicable: func(f *facts.Facts) (bool, string) {
+				if !f.Power.IsLaptop {
+					return false, "disponível apenas para notebooks"
+				}
+				if !strings.EqualFold(f.Power.ActiveScheme, sys.SchemeBalanced) {
+					return false, "o Modo de energia só existe com o plano Equilibrado ativo"
+				}
+				if !f.Power.OnBattery {
+					return false, "desconecte o carregador: o modo de bateria só pode ser gravado enquanto o notebook está na bateria"
+				}
+				return true, ""
+			},
+			Recommend: func(f *facts.Facts) tweaks.Recommendation {
+				if strings.EqualFold(f.Power.OverlayDC, sys.OverlayBestPerformance) {
+					return tweaks.Rec(tweaks.RecYes, "o notebook está em \"Melhor desempenho\" na bateria; voltar para \"Equilibrado\" economiza bateria sem mudar o modo na tomada")
+				}
+				return tweaks.Rec(tweaks.RecNeutral, "mantém autonomia equilibrada na bateria sem alterar o comportamento na tomada")
+			},
+			Ops: func(*facts.Facts) []tweaks.Op {
+				return []tweaks.Op{batteryOverlayOp(sys.OverlayBalanced, "Equilibrado")}
+			},
+		},
+		{
 			ID: "power.coreparking", Category: "energia", Title: "Desativar estacionamento de núcleos",
 			Summary: "Mantém todos os núcleos da CPU acordados na tomada (mínimo de núcleos ativos = 100%).",
 			Detail: "Configuração oculta CPMINCORES (54533251…\\0cc5b647…) = 100 no plano ativo, só na tomada. O Windows já desestaciona núcleos em milissegundos; o ganho medido é pequeno e aparece mais em CPUs antigas. " +
@@ -256,6 +285,95 @@ func overlayOp(guid, label string) tweaks.Op {
 		},
 		CurFn: func(c *tweaks.Ctx) string {
 			o, err := c.P.Power.ActiveOverlay()
+			if err != nil {
+				return "erro: " + err.Error()
+			}
+			switch norm(o) {
+			case sys.OverlayBestPerformance:
+				return "Melhor desempenho"
+			case sys.OverlayBestEfficiency:
+				return "Melhor eficiência de energia"
+			case sys.OverlayBalanced:
+				return "Equilibrado (padrão)"
+			}
+			return o
+		},
+	}
+}
+
+var srcModernStandbyCat = tweaks.Source{
+	Title: "Microsoft Learn — Modern Standby (S0 low power idle)",
+	URL:   "https://learn.microsoft.com/windows-hardware/design/device-experiences/modern-standby",
+}
+
+var errOverlayOnAC = errors.New("desconecte o carregador: o modo de energia é lido e gravado para a fonte em uso, e este ajuste é o da bateria")
+
+func overlayNeedsBattery(c *tweaks.Ctx) error {
+	hasBat, onAC, _, err := c.P.Native.PowerStatus()
+	if err != nil {
+		return err
+	}
+	if !hasBat || onAC {
+		return errOverlayOnAC
+	}
+	return nil
+}
+
+func batteryOverlayOp(guid, label string) tweaks.Op {
+	norm := func(s string) string {
+		s = strings.ToLower(strings.Trim(s, "{} "))
+		if s == "" {
+			return sys.OverlayBalanced
+		}
+		return s
+	}
+	return &tweaks.FuncOp{
+		KindName: "power-overlay-dc", ID: "dc", Spec: overlaySpec{GUID: guid, Label: label},
+		Desc: fmt.Sprintf("Modo de energia na bateria → \"%s\" (%s)", label, guid),
+		SnapFn: func(c *tweaks.Ctx) (any, error) {
+			if err := overlayNeedsBattery(c); err != nil {
+				return nil, err
+			}
+			o, err := c.P.Power.ActiveOverlayDC()
+			return overlaySnap{Overlay: norm(o)}, err
+		},
+		InFn: func(c *tweaks.Ctx) (bool, error) {
+			if err := overlayNeedsBattery(c); err != nil {
+				return false, err
+			}
+			o, err := c.P.Power.ActiveOverlayDC()
+			return norm(o) == norm(guid), err
+		},
+		ApplyFn: func(c *tweaks.Ctx) error {
+			if err := overlayNeedsBattery(c); err != nil {
+				return err
+			}
+			return c.P.Power.SetActiveOverlayDC(guid)
+		},
+		RestoreFn: func(c *tweaks.Ctx, raw json.RawMessage) error {
+			var s overlaySnap
+			if err := json.Unmarshal(raw, &s); err != nil {
+				return err
+			}
+			if err := overlayNeedsBattery(c); err != nil {
+				return err
+			}
+			return c.P.Power.SetActiveOverlayDC(norm(s.Overlay))
+		},
+		CurFn: func(c *tweaks.Ctx) string {
+			var (
+				o   string
+				err error
+			)
+			if overlayNeedsBattery(c) != nil {
+				if v, rerr := c.P.Reg.GetValue(`HKLM\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes`, "ActiveOverlayDcPowerScheme"); rerr == nil && v.Exists {
+					o = v.Str
+				} else if rerr != nil {
+					err = rerr
+				}
+			} else {
+				o, err = c.P.Power.ActiveOverlayDC()
+			}
 			if err != nil {
 				return "erro: " + err.Error()
 			}

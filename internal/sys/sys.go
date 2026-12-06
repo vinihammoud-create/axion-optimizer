@@ -353,6 +353,13 @@ type Power interface {
 	// ("" means the default "Balanced"/recommended mode).
 	ActiveOverlay() (string, error)
 	SetActiveOverlay(guid string) error
+	// ActiveOverlayDC and SetActiveOverlayDC read/write the Windows "Power
+	// mode" overlay for battery (DC) without falling back to AC.
+	ActiveOverlayDC() (string, error)
+	SetActiveOverlayDC(guid string) error
+	// ModernStandby reports whether the platform uses Modern Standby (S0 low
+	// power idle, SYSTEM_POWER_CAPABILITIES.AoAc).
+	ModernStandby() (bool, error)
 }
 
 // Power mode overlays (Settings > System > Power > Power mode).
