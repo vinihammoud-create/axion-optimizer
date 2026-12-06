@@ -5,30 +5,51 @@ import (
 	"log"
 	"math"
 	"strings"
+	"sync"
 	"testing"
 )
+
+type syncLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 // TestGuardEscapesLogPath proves that URL-encoded line breaks in API request
 // paths cannot forge new lines in the server log.
 func TestGuardEscapesLogPath(t *testing.T) {
 	_, c := setupServer(t)
 
-	var buf bytes.Buffer
+	var buf syncLogBuffer
 	prevOut := log.Writer()
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prevOut) })
 
 	c.do("GET", "/api/nope%0aFORGED_LOG_LINE", nil, nil)
 
-	out := strings.TrimSpace(buf.String())
-	if out == "" {
-		t.Fatal("esperava registro no log para a requisição /api/")
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	var foundEscaped bool
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "FORGED_LOG_LINE" {
+			t.Fatalf("log aceitou quebra de linha injetada no caminho:\n%s", buf.String())
+		}
+		if strings.Contains(line, `GET "/api/nope\nFORGED_LOG_LINE"`) {
+			foundEscaped = true
+		}
 	}
-	if strings.Contains(out, "\nFORGED_LOG_LINE") || strings.Contains(out, "\n") {
-		t.Fatalf("log aceitou quebra de linha injetada no caminho:\n%s", out)
-	}
-	if !strings.Contains(out, `\nFORGED_LOG_LINE`) {
-		t.Fatalf("esperava caminho escapado no log, obtive: %s", out)
+	if !foundEscaped {
+		t.Fatalf("esperava caminho escapado na linha de log da API, obtive:\n%s", buf.String())
 	}
 }
 
