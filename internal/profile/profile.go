@@ -94,10 +94,11 @@ func Get(id string) Info {
 
 // Scopes of a finding or a tweak.
 const (
-	ScopeGeneral = ""           // counts for everyone
-	ScopeGaming  = "jogo"       // counts in the gaming profiles only
-	ScopePerf    = "desempenho" // counts where raw performance matters (gaming, creation, programming)
-	ScopeLive    = "live"       // counts only for who streams or records (the OBS logs)
+	ScopeGeneral = ""            // counts for everyone
+	ScopeGaming  = "jogo"        // counts in the gaming profiles only
+	ScopePerf    = "desempenho"  // counts where raw performance matters (gaming, creation, programming)
+	ScopeLive    = "live"        // counts only for who streams or records (the OBS logs)
+	ScopeDev     = "programacao" // counts only in the programming profile
 )
 
 // gamingFindings are the diagnostic IDs (prefixes) that only matter in a
@@ -112,6 +113,7 @@ var (
 		"net.wifi", "power.battery", "sec.vbs", "ram.low", "net.eee"}
 	perfFindings = []string{"ram.xmp", "ram.single", "ram.samechannel", "cpu.hybrid.win10", "gpu.pcie.width"}
 	liveFindings = []string{"obs."}
+	devFindings  = []string{"dev."}
 )
 
 // FindingScope classifies a diagnostic finding by its ID.
@@ -119,6 +121,11 @@ func FindingScope(id string) string {
 	for _, p := range liveFindings {
 		if strings.HasPrefix(id, p) {
 			return ScopeLive
+		}
+	}
+	for _, p := range devFindings {
+		if strings.HasPrefix(id, p) {
+			return ScopeDev
 		}
 	}
 	for _, p := range gamingFindings {
@@ -160,6 +167,8 @@ func (p Info) Counts(scope string) bool {
 		return p.Gaming || p.Perf
 	case ScopeLive:
 		return p.Live
+	case ScopeDev:
+		return p.ID == Dev
 	}
 	return true
 }
