@@ -17,7 +17,7 @@ var unreadAreas = map[string][]string{
 	"TRIM e otimização do SSD":                 {AreaArmaz},
 	"Monitores":                                {AreaLatencia},
 	"Rede":                                     {AreaRede},
-	facts.StepSecurity:                         {AreaSeguranca},
+	facts.StepSecurity:                         {AreaSeguranca, AreaDesempenho},
 	facts.StepGaming:                           {AreaDesempenho, AreaLatencia, AreaSeguranca},
 	facts.StepPower:                            {AreaDesempenho},
 	"Driver NVIDIA":                            {AreaDesempenho},

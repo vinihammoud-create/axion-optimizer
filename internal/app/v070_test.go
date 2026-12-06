@@ -48,15 +48,17 @@ func TestUseProfile(t *testing.T) {
 	}
 	gaming := map[string]bool{}
 	for _, x := range base.Findings {
-		// What the OBS logs say is for who streams or records: the competitive
-		// reading sets it aside, and only the live profile counts it.
-		if x.OffProfile && profile.FindingScope(x.ID) != profile.ScopeLive {
+		// Profile-exclusive scopes (ScopeLive for OBS, ScopeDev for programming)
+		// stay off-profile in the competitive reading.
+		sc := profile.FindingScope(x.ID)
+		exclusive := sc == profile.ScopeLive || sc == profile.ScopeDev
+		if x.OffProfile && !exclusive {
 			t.Fatalf("competitivo com achado fora do perfil: %s", x.ID)
 		}
-		if x.OffProfile != (profile.FindingScope(x.ID) == profile.ScopeLive) {
-			t.Fatalf("o achado %s do OBS só conta no perfil live (fora do perfil: %v)", x.ID, x.OffProfile)
+		if x.OffProfile != exclusive {
+			t.Fatalf("o achado %s (%s) deveria ficar fora do perfil competitivo (fora do perfil: %v)", x.ID, sc, x.OffProfile)
 		}
-		if profile.FindingScope(x.ID) != profile.ScopeGeneral && x.Severity != diag.SevGood {
+		if !exclusive && sc != profile.ScopeGeneral && x.Severity != diag.SevGood {
 			gaming[x.ID] = true
 		}
 	}
