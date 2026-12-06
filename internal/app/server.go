@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"axion/internal/advisor"
 	"axion/internal/catalog"
 	"axion/internal/diag"
 	"axion/internal/dpc"
@@ -592,6 +593,7 @@ func (s *Server) routes() http.Handler {
 			RestorePoint *bool   `json:"restorePoint"`
 			Accepted     *bool   `json:"accepted"`
 			Profile      *string `json:"profile"`
+			Goal         *string `json:"goal"`
 			Mode         *string `json:"mode"`
 			Simple       *bool   `json:"simple"` // before 0.10.1; mode wins when both come
 		}
@@ -601,8 +603,16 @@ func (s *Server) routes() http.Handler {
 		if req.Mode != nil && !ValidMode(*req.Mode) {
 			return nil, fmt.Errorf("%w: modo da interface desconhecido", errBadRequest)
 		}
+		if req.Goal != nil && !advisor.ValidGoal(*req.Goal) {
+			return nil, fmt.Errorf("%w: objetivo desconhecido", errBadRequest)
+		}
 		if req.Profile != nil {
 			if err := s.App.SetProfile(*req.Profile); err != nil {
+				return nil, err
+			}
+		}
+		if req.Goal != nil {
+			if err := s.App.SetGoal(*req.Goal); err != nil {
 				return nil, err
 			}
 		}
@@ -640,6 +650,9 @@ func (s *Server) routes() http.Handler {
 			return nil, err
 		}
 		return nil, s.App.SaveAppsSelection(req)
+	})
+	api("GET /api/advisor", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		return s.App.Advisor(r.URL.Query().Get("goal"))
 	})
 	api("GET /api/evaluation", func(w http.ResponseWriter, r *http.Request) (any, error) { return s.App.Evaluation() })
 	api("POST /api/evaluate", func(w http.ResponseWriter, r *http.Request) (any, error) {

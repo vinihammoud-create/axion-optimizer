@@ -62,6 +62,9 @@ type Settings struct {
 	// automatically while Axion is open (the match report), in the order
 	// they were turned on. Off for every game by default.
 	AutoReport []string `json:"autoReport,omitempty"`
+	// Goal stores the adaptive optimization goal chosen by the user
+	// (advisor.Goal*; empty defaults to advisor.GoalAuto).
+	Goal string `json:"goal,omitempty"`
 }
 
 // profile returns the use profile chosen (the default before the choice).
