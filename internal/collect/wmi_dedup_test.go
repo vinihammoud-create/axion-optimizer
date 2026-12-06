@@ -2,6 +2,7 @@ package collect_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -88,5 +89,51 @@ func TestCollectQueriesEachWMIClassOnce(t *testing.T) {
 	f3 := collect.Collect(context.Background(), m3.Platform, nil)
 	if f3.Management.DomainRead {
 		t.Error("Management.DomainRead deveria permanecer false quando Win32_ComputerSystem falha")
+	}
+}
+
+type partialProcessorWMI struct {
+	sys.WMI
+}
+
+func (w partialProcessorWMI) Query(ns, wql string) ([]sys.WMIRow, error) {
+	if strings.Contains(strings.ToUpper(wql), "WIN32_PROCESSOR") {
+		rows, _ := w.WMI.Query(ns, wql)
+		return rows, errors.New("falha parcial simulada")
+	}
+	return w.WMI.Query(ns, wql)
+}
+
+// TestWMIProcessorErrorDiscardsPartialRowsAndLogsWhenSkipped proves that an
+// error from Win32_Processor discards any partially returned rows and is still
+// recorded in Facts.Errors even if Options.Skip skips the CPU step.
+func TestWMIProcessorErrorDiscardsPartialRowsAndLogsWhenSkipped(t *testing.T) {
+	m, err := mocksys.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.WMI = partialProcessorWMI{WMI: m.WMI}
+	f := collect.Collect(context.Background(), m.Platform, nil)
+	if f.CPU.Cores != 0 || f.CPU.Threads != 0 {
+		t.Errorf("linhas parciais de Win32_Processor deveriam ser descartadas em caso de erro: cores=%d threads=%d", f.CPU.Cores, f.CPU.Threads)
+	}
+
+	m2, err := mocksys.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m2.WMI = partialProcessorWMI{WMI: m2.WMI}
+	f2 := collect.CollectWith(context.Background(), m2.Platform, nil, collect.Options{
+		Skip: map[string]bool{"Processador": true},
+	})
+	var logged bool
+	for _, e := range f2.Errors {
+		if strings.Contains(e, "Win32_Processor") {
+			logged = true
+			break
+		}
+	}
+	if !logged {
+		t.Errorf("erro em Win32_Processor deveria ser registrado em Facts.Errors mesmo com Processador pulado; errors=%v", f2.Errors)
 	}
 }

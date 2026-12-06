@@ -64,27 +64,37 @@ type collector struct {
 
 func (c *collector) wmiProcessor() ([]sys.WMIRow, error) {
 	if !c.procWMI.done {
-		c.procWMI.rows, c.procWMI.err = c.p.WMI.Query(`root\cimv2`,
+		rows, err := c.p.WMI.Query(`root\cimv2`,
 			"SELECT Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, VirtualizationFirmwareEnabled FROM Win32_Processor")
-		c.procWMI.done = true
+		if err != nil {
+			rows = nil
+			c.errf("WMI Win32_Processor: %v", err)
+		}
+		c.procWMI = wmiCacheEntry{done: true, rows: rows, err: err}
 	}
 	return c.procWMI.rows, c.procWMI.err
 }
 
 func (c *collector) wmiComputerSystem() ([]sys.WMIRow, error) {
 	if !c.compSysWMI.done {
-		c.compSysWMI.rows, c.compSysWMI.err = c.p.WMI.Query(`root\cimv2`,
+		rows, err := c.p.WMI.Query(`root\cimv2`,
 			"SELECT Manufacturer, Model, PCSystemType, HypervisorPresent, PartOfDomain FROM Win32_ComputerSystem")
-		c.compSysWMI.done = true
+		if err != nil {
+			rows = nil
+		}
+		c.compSysWMI = wmiCacheEntry{done: true, rows: rows, err: err}
 	}
 	return c.compSysWMI.rows, c.compSysWMI.err
 }
 
 func (c *collector) wmiMpStatus() ([]sys.WMIRow, error) {
 	if !c.mpStatusWMI.done {
-		c.mpStatusWMI.rows, c.mpStatusWMI.err = c.p.WMI.Query(`root\Microsoft\Windows\Defender`,
+		rows, err := c.p.WMI.Query(`root\Microsoft\Windows\Defender`,
 			"SELECT AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AMRunningMode, AntivirusSignatureAge, AntivirusSignatureLastUpdated FROM MSFT_MpComputerStatus")
-		c.mpStatusWMI.done = true
+		if err != nil {
+			rows = nil
+		}
+		c.mpStatusWMI = wmiCacheEntry{done: true, rows: rows, err: err}
 	}
 	return c.mpStatusWMI.rows, c.mpStatusWMI.err
 }
@@ -315,10 +325,7 @@ func (c *collector) os() {
 }
 
 func (c *collector) cpu() {
-	rows, err := c.wmiProcessor()
-	if err != nil {
-		c.errf("WMI Win32_Processor: %v", err)
-	}
+	rows, _ := c.wmiProcessor()
 	for _, r := range rows {
 		if c.f.CPU.Name == "" {
 			c.f.CPU.Name = strings.Join(strings.Fields(r.Str("Name")), " ")
