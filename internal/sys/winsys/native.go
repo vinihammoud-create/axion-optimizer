@@ -3,11 +3,11 @@
 package winsys
 
 import (
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
-	"math/rand"
 	"net"
 	"os"
 	"os/exec"
@@ -1143,7 +1143,11 @@ func (n *Native) DNSQuery(server, host string, timeout time.Duration) (time.Dura
 		return 0, err
 	}
 	defer conn.Close()
-	id := uint16(rand.Intn(65535))
+	var idBuf [2]byte
+	if _, err := rand.Read(idBuf[:]); err != nil {
+		return 0, err
+	}
+	id := binary.BigEndian.Uint16(idBuf[:])
 	q := make([]byte, 12, 64)
 	binary.BigEndian.PutUint16(q[0:], id)
 	binary.BigEndian.PutUint16(q[2:], 0x0100) // recursion desired

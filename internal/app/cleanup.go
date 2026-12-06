@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -88,7 +89,7 @@ func (a *App) Cleanup(force bool) CleanupView {
 				break
 			}
 			b, n, err := a.P.Native.RecycleBin()
-			it.Size = cleanup.Measure{ID: t.ID, Bytes: int64(b), Files: int(n), Present: err == nil}
+			it.Size = cleanup.Measure{ID: t.ID, Bytes: clampInt64(b), Files: clampInt(n), Present: err == nil}
 			if err != nil {
 				it.Size.Note = "não foi possível medir: " + err.Error()
 			}
@@ -175,13 +176,17 @@ func (a *App) StartCleanup(req CleanupRequest) (Job, error) {
 				if err := a.P.Native.EmptyRecycleBin(); err != nil {
 					r.Errors = append(r.Errors, err.Error())
 				} else {
-					r.Freed = int64(before)
+					r.Freed = clampInt64(before)
 				}
 			case cleanup.KindDISM:
 				r = a.componentCleanup(ctx, c)
 			}
 			rep.Results = append(rep.Results, r)
-			rep.Freed += r.Freed
+			if r.Freed > 0 && rep.Freed > math.MaxInt64-r.Freed {
+				rep.Freed = math.MaxInt64
+			} else {
+				rep.Freed += r.Freed
+			}
 			rep.Skipped += r.Skipped
 			c.Logf("%s: %s liberados, %d apagados, %d mantidos (em uso)", t.Title, gib64(r.Freed), r.Deleted, r.Skipped)
 			for _, e := range r.Errors {
@@ -223,7 +228,7 @@ func (a *App) componentCleanup(ctx context.Context, c *JobCtl) cleanup.Result {
 		return r
 	}
 	if _, after, err := a.P.Native.DiskSpace(drive); err == nil && after > before {
-		r.Freed = int64(after - before)
+		r.Freed = clampInt64(after - before)
 	}
 	r.Deleted = 1
 	return r
@@ -239,4 +244,18 @@ func gib64(b int64) string {
 		return fmt.Sprintf("%d KB", (b+1023)>>10)
 	}
 	return "0 KB"
+}
+
+func clampInt64(u uint64) int64 {
+	if u > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(u)
+}
+
+func clampInt(u uint64) int {
+	if u > math.MaxInt {
+		return math.MaxInt
+	}
+	return int(u)
 }

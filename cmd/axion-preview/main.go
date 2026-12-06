@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"time"
 
 	"axion/internal/app"
 	"axion/internal/drivers"
@@ -68,7 +69,10 @@ func main() {
 		}
 		fmt.Fprintf(w, "%s#b=%s", srv.URL(), code)
 	})
-	go func() { _ = http.Serve(devLn, mux) }()
+	go func() {
+		srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		_ = srv.Serve(devLn)
+	}()
 	fmt.Printf("dev=http://%s/code\n", devLn.Addr())
 	go func() {
 		if err := srv.Serve(); err != nil {
@@ -101,7 +105,10 @@ func fakeNvidia() app.NvidiaEndpoints {
 		w.Header().Set("Content-Length", strconv.Itoa(len(blob)))
 		_, _ = w.Write(blob)
 	})
-	go func() { _ = http.Serve(ln, mux) }()
+	go func() {
+		srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		_ = srv.Serve(ln)
+	}()
 	drivers.AllowedDownloadHost = func(h string) bool { return h == "127.0.0.1" }
 	drivers.AllowedScheme = "http"
 	return app.NvidiaEndpoints{ProductsURL: base + "/products", LookupURL: base + "/lookup"}
