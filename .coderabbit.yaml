@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Configuração do CodeRabbit para o Axion Optimizer (pronta para PR na raiz do repositório)
+language: "pt-BR"
+tone_instructions: >-
+  Seja direto, técnico e objetivo em português do Brasil com acentos corretos.
+  Priorize bugs reais, segurança no Windows, reversibilidade exata e leituras
+  não confiáveis; evite nitpicks cosméticos.
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+
+  path_filters:
+    - "!third_party/**"
+    - "!dist/**"
+    - "!cmd/axion/*.syso"
+    - "!build/axion-mark.png"
+
+  path_instructions:
+    - path: "internal/catalog/**/*.go"
+      instructions: |
+        Enforce REVISAO-DE-MUDANCAS.md e AGENTS.md:
+        1. Todo ajuste deve ter Sources com links verificáveis que sustentem o ganho afirmado (documentar um mecanismo não prova redução de latência).
+        2. Nunca aceitar valores recusados em internal/catalog/excluded.go nem alterações em processos do sistema (systemExes em profiles.go).
+        3. Chaves de hardware (Enum\..., Interrupt Management) nunca podem ter RiskSafe nem OneClick: true.
+        4. Toda operação deve registrar o estado anterior (inclusive ausente) e reverter exatamente no undo (coberto por TestApplyVerifyRevertEveryTweak).
+        5. Texto ao usuário em português do Brasil claro, com acentos, sem promessas não medidas ("garante", "elimina", "microssegundos").
+        6. Nunca usar os.Getenv para caminhos do usuário/Windows fora de internal/sys (usar sys.Paths por causa de elevação UAC com outra conta).
+
+    - path: "internal/collect/**/*.go"
+      instructions: |
+        1. Coleta deve ser 100% somente leitura: nunca gravar no Registro, serviços, energia ou tarefas.
+        2. Regra crítica do Axion: dado não lido NÃO é normal — falha de leitura nunca pode gerar estado verde nem alarme falso.
+        3. Verificar uso de s.Native.Paths() em vez de os.Getenv e propagação de context.Context / timeouts.
+
+    - path: "internal/diag/**/*.go"
+      instructions: |
+        1. Diagnóstico deve ser função pura de facts.Facts e estritamente somente leitura.
+        2. Confirmar que campos não lidos / ausentes nunca disparam alerta falso nem pontuação verde indevida.
+        3. Evidência e explicação em português do Brasil com acentos corretos.
+
+    - path: "internal/tweaks/**/*.go"
+      instructions: |
+        1. Verificar atomicidade e fidelidade do ciclo backup -> apply -> verify -> revert (inclusive quando chave/valor não existia antes).
+        2. Confirmar compatibilidade com mocksys para testes unitários sem tocar no Windows real.
+
+    - path: "internal/sys/**/*.go"
+      instructions: |
+        1. Proibido invocar PowerShell, pwsh, cmd.exe ou scripts .bat/.ps1 no produto.
+        2. Em winsys: conferir fechamento de handles Win32, verificação de erros de syscalls críticas e que WMI.Put use sempre "SELECT *".
+        3. Em operações de registro por usuário sob UAC elevado, verificar mapeamento correto de HKCU/UserSID.
+
+    - path: "internal/web/static/**"
+      instructions: |
+        1. Evitar innerHTML / outerHTML / document.write com dados vindos do PC (nomes de placas, processos, tarefas ou chaves do Registro) para prevenir XSS no WebView2; preferir textContent e helpers DOM seguros.
+        2. Garantir que estados "não lido" sejam exibidos distintamente de estados saudáveis/alertas.
+        3. Manter consistência com docs/UI_DESIGN_SYSTEM.md e responsividade em 1280x720 / 1366x768.
+
+  tools:
+    golangci-lint:
+      enabled: true
+      config_file: ".golangci.yml"
+    semgrep:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "REVISAO-DE-MUDANCAS.md"
+      - "docs/COMO-MODIFICAR.md"
+      - "docs/UI_DESIGN_SYSTEM.md"
