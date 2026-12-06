@@ -69,7 +69,7 @@ func planItem(t *tweaks.Tweak, st tweaks.State, optional bool) PlanItem {
 }
 
 func pending(st tweaks.State) bool {
-	return st.Applicable && st.Status != "on" && st.Status != "na"
+	return st.Applicable && st.Status != "on" && st.Status != "na" && st.Status != "error"
 }
 
 // isRecommended: part of the evidence-based one-click set for this PC. Only

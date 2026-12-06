@@ -91,7 +91,7 @@ func (a *App) SSD(ctx context.Context) SSDView {
 		v.Volumes = append(v.Volumes, sv)
 	}
 	st := a.States()
-	fixable := func(id string) bool { s, ok := st[id]; return ok && s.Applicable && s.Status != "on" }
+	fixable := func(id string) bool { s, ok := st[id]; return ok && pending(s) }
 	v.FixTrim, v.FixTask = fixable("fix.trim.on"), fixable("fix.defrag.task")
 	return v
 }
