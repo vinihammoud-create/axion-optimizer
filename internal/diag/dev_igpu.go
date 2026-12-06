@@ -70,7 +70,7 @@ func devAndIGPURules(f *facts.Facts, _ map[string]tweaks.State, add func(Finding
 			Evidence: "Sistema de arquivos ReFS presente em " + refsVol + ".",
 			Sources:  []tweaks.Source{srcDevDrive},
 		})
-	case f.OS.IsWin11 && f.OS.Build >= 22631 && f.HasSSD() && f.RAM.TotalBytes >= 8<<30:
+	case len(f.Volumes) > 0 && f.OS.IsWin11 && f.OS.Build >= 22631 && f.HasSSD() && f.RAM.TotalBytes >= 8<<30:
 		add(Finding{
 			ID:          "dev.devdrive",
 			Area:        AreaArmaz,

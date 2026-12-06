@@ -96,4 +96,27 @@ func TestDevAndIGPUDiagnostics(t *testing.T) {
 	if x := find(repModern, "gpu.igpu.sharedram"); x != nil {
 		t.Errorf("16 GB RAM não deveria emitir gpu.igpu.sharedram: %+v", x)
 	}
+
+	// 5. Unread/nil Volumes must NEVER claim "nenhum volume ReFS encontrado".
+	fNoVols := &facts.Facts{
+		OS:    facts.OSInfo{IsWin11: true, Build: 26100},
+		RAM:   facts.RAMInfo{TotalBytes: 16 * gib},
+		Disks: []facts.Disk{{Model: "NVMe", MediaType: "SSD", IsSystem: true}},
+	}
+	if x := find(diag.Finalize(diag.Build(fNoVols, nil), profile.Dev, nil), "dev.devdrive"); x != nil {
+		t.Errorf("Volumes vazio/não lido não pode afirmar ausência de ReFS: %+v", x)
+	}
+
+	// 6. Skipping StepSecurity marks both AreaSeguranca and AreaDesempenho Unread.
+	fUnreadSec := &facts.Facts{Unread: []string{facts.StepSecurity}}
+	repUnreadSec := diag.Build(fUnreadSec, nil)
+	markedPerf := false
+	for _, s := range repUnreadSec.Scores {
+		if s.Area == diag.AreaDesempenho && s.Unread {
+			markedPerf = true
+		}
+	}
+	if !markedPerf {
+		t.Errorf("StepSecurity não lido deveria marcar %q como Unread: %+v", diag.AreaDesempenho, repUnreadSec.Scores)
+	}
 }
