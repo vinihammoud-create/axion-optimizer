@@ -93,16 +93,18 @@ type App struct {
 	Scanner *games.Scanner
 	Version string
 
-	mu        sync.RWMutex
-	facts     *facts.Facts
-	states    map[string]tweaks.State
-	report    *diag.Report
-	stability []diag.Finding
-	events    []sys.Event    // the stability events of the last analysis (errors, symptoms and boots)
-	meas      *diag.Measured // what the diagnostic uses from the measurements (nil = read again)
-	lastScan  time.Time
-	settings  Settings
-	lastEval  *EvalResult // the last full evaluation of this session
+	mu         sync.RWMutex
+	facts      *facts.Facts
+	quickFacts *facts.Facts
+	quickMu    sync.Mutex
+	states     map[string]tweaks.State
+	report     *diag.Report
+	stability  []diag.Finding
+	events     []sys.Event    // the stability events of the last analysis (errors, symptoms and boots)
+	meas       *diag.Measured // what the diagnostic uses from the measurements (nil = read again)
+	lastScan   time.Time
+	settings   Settings
+	lastEval   *EvalResult // the last full evaluation of this session
 	// trials caches the outcomes of "Prova no seu PC" read from the
 	// measurements; trialsOK false = read again (cleared with meas).
 	trials   []perf.TrialOutcome

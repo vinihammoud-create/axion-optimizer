@@ -649,7 +649,12 @@ func (s *Server) routes() http.Handler {
 		return s.App.StartEvaluation(req)
 	})
 	api("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return map[string]any{"profiles": profile.All, "current": s.App.profile().ID, "chosen": s.App.Settings().Profile != ""}, nil
+		return map[string]any{
+			"profiles": profile.All,
+			"current":  s.App.profile().ID,
+			"chosen":   s.App.Settings().Profile != "",
+			"detected": s.App.DetectedProfile(r.Context()),
+		}, nil
 	})
 	api("POST /api/open", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var req struct {
