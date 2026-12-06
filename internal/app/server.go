@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -744,7 +745,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			// The trail of what the interface asked for (the polling calls
 			// are left out): after a crash it shows the last action.
 			if !(r.Method == http.MethodGet && (r.URL.Path == "/api/state" || strings.HasPrefix(r.URL.Path, "/api/jobs/"))) {
-				log.Printf("api: %s %s", r.Method, r.URL.Path)
+				method := strings.ReplaceAll(strings.ReplaceAll(r.Method, "\r", ""), "\n", "")
+				path := strings.ReplaceAll(strings.ReplaceAll(strconv.Quote(r.URL.Path), "\r", ""), "\n", "")
+				log.Printf("api: %s %s", method, path)
 			}
 		}
 		next.ServeHTTP(w, r)
