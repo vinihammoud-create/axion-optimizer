@@ -313,10 +313,10 @@ func uiTweaks() []*tweaks.Tweak {
 				"A opção nas Configurações e a redução de efeitos visuais para melhorar a responsividade são documentadas pela Microsoft; o valor de Registro em si é observado pelo Windows e não foi medido em FPS pelo Axion. " +
 				"Não muda FPS em jogos em tela cheia; pode aliviar a composição da área de trabalho em GPUs integradas antigas ou PCs com pouca memória.",
 			Evidence: tweaks.EvLow, Sources: []tweaks.Source{srcTransparency, srcWinPerfTips},
-			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootNone, Tags: []string{"interface", "ram"}, OneClick: true,
+			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootSignOut, Tags: []string{"interface", "ram"}, OneClick: true,
 			Recommend: func(f *facts.Facts) tweaks.Recommendation {
 				if !discreteGPU(f) || lowRAM(f) {
-					return tweaks.Rec(tweaks.RecNeutral, "em GPU integrada ou pouca RAM, desativar transparências alivia a composição da área de trabalho sem desligar a suavização de fontes (opcional)")
+					return tweaks.Rec(tweaks.RecNeutral, "em GPU integrada ou pouca RAM, desativar transparências pode aliviar a composição da área de trabalho sem desligar a suavização de fontes (opcional)")
 				}
 				return tweaks.Rec(tweaks.RecNeutral, "preferência visual; não muda FPS em jogos em tela cheia")
 			},
