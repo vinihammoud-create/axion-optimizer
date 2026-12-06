@@ -59,7 +59,7 @@ var All = []Info{
 	{ID: Work, Title: "Trabalho e escritório", Short: "Documentos, planilhas, navegador e chamadas de vídeo.", ScoreTitle: "Saúde do PC para o trabalho",
 		Scored:   "Estabilidade, disco, programas na inicialização, energia e rede para chamadas.",
 		Plan:     "Privacidade, correções e energia; nenhum ajuste de jogo.",
-		Measures: "Rede com as metas da Microsoft para chamadas (Teams). Tempo de inicialização e bateria ficam para uma próxima versão."},
+		Measures: "Rede com as metas da Microsoft para chamadas (Teams) e tempo de inicialização do Windows (log de diagnóstico). Autonomia de bateria fica para uma próxima versão."},
 	{ID: Creation, Title: "Criação (vídeo, foto, áudio)", Short: "Edição, renderização e exportação.", ScoreTitle: "Saúde do PC para criação",
 		Perf:     true,
 		Scored:   "Memória, disco, placa de vídeo para o encoder e estabilidade.",

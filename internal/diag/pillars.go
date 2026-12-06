@@ -401,6 +401,8 @@ func Measurement(f *facts.Facts, profileID string, m *Measured, periphs []periph
 				missing = append(missing, "taxa do mouse")
 			}
 		}
+	} else {
+		bootMeasurement(f, add)
 	}
 	return fs, missing
 }
