@@ -771,11 +771,37 @@ var rules = []rule{
 				Evidence:    "Slots informados pela placa-mãe: " + strings.Join(locs, "; ") + ".",
 				Explanation: "Dois pentes no mesmo canal funcionam como canal único (metade da largura de banda). Confira no manual da placa-mãe quais slots formam o dual channel (geralmente A2 e B2) e reinstale os pentes neles."})
 		}
-		if f.RAM.TotalBytes > 0 && f.RAM.TotalBytes <= 8<<30 {
+	},
+	// RAM total capacity (independent of SMBIOS module/speed reads).
+	func(f *facts.Facts, st map[string]tweaks.State, add func(Finding)) {
+		if f.RAM.TotalBytes == 0 {
+			return
+		}
+		if f.RAM.TotalBytes <= 8<<30 {
 			add(Finding{ID: "ram.low", Area: AreaDesempenho, Severity: SevWarning,
 				Title:       "Pouca memória RAM para jogos atuais",
 				Evidence:    gib(f.RAM.TotalBytes) + " instalados.",
 				Explanation: "Jogos atuais somados a navegador e Discord passam de 8 GB, forçando o uso do disco (arquivo de paginação) e causando travadas. Para jogar, 16 GB é o mínimo pelo critério do Axion."})
+		}
+		if gb := float64(f.RAM.TotalBytes) / (1 << 30); gb < 7.5 {
+			acts := []Action{{Kind: "page", Label: "Ver programas na inicialização", Page: "inicializacao"}}
+			if tweakOff(st, "privacy.widgets") {
+				acts = append(acts, fixTweaks("Desligar Widgets em segundo plano", "privacy.widgets"))
+			}
+			sev := SevWarning
+			title := "Memória RAM apertada para navegador e trabalho (" + gib(f.RAM.TotalBytes) + ")"
+			expl := "Com menos de 8 GB, navegador com várias abas, Office/IDE e chamadas de vídeo disputam a RAM e levam o Windows ao arquivo de paginação. Reduzir programas na inicialização e processos em segundo plano (como Widgets) alivia o uso."
+			if gb < 3.9 {
+				sev = SevCritical
+				title = "Pouca memória RAM para uso diário (" + gib(f.RAM.TotalBytes) + ")"
+				expl = "Abaixo de 4 GB (mínimo publicado pela Microsoft para Teams e Visual Studio), o sistema recorre constantemente ao disco. Reduza programas na inicialização e processos em segundo plano, e considere expandir a memória se o equipamento permitir."
+			}
+			add(Finding{ID: "ram.system.low", Area: AreaDesempenho, Severity: sev,
+				Title:       title,
+				Evidence:    gib(f.RAM.TotalBytes) + " instalados.",
+				Explanation: expl,
+				Actions:     acts,
+				Sources:     []tweaks.Source{srcTeamsHW, srcVSReq}})
 		}
 	},
 	// Dual-CCD X3D requirements.

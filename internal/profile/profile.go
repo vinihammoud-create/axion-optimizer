@@ -166,8 +166,13 @@ func (p Info) Counts(scope string) bool {
 
 // FindingCounts tells whether a finding enters the score of the profile.
 // With a live, HAGS off is the user's own call, so its finding is a note.
+// Outside gaming profiles, ram.system.low replaces ram.low so low-RAM machines
+// are still flagged without double-counting in gaming profiles.
 func (p Info) FindingCounts(id string) bool {
 	if p.Live && id == "gpu.hags" {
+		return false
+	}
+	if p.Gaming && id == "ram.system.low" {
 		return false
 	}
 	return p.Counts(FindingScope(id))

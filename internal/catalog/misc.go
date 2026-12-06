@@ -11,6 +11,12 @@ import (
 var srcWPBT = tweaks.Source{Title: "WinUtil — Windows Platform Binary Table (DisableWpbtExecution)", URL: "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/wpbt/"}
 var srcWPBTInfo = tweaks.Source{Title: "persistence-info — WPBT: como o smss.exe executa wpbbin.exe a partir do UEFI", URL: "https://persistence-info.github.io/Data/wpbbin.html"}
 var srcEclypsium = tweaks.Source{Title: "Eclypsium — atualizador escondido em firmwares Gigabyte (WPBT)", URL: "https://eclypsium.com/blog/supply-chain-risk-from-gigabyte-app-center-backdoor/"}
+var srcTransparency = tweaks.Source{Title: "Microsoft Support — Configurações de Acessibilidade > Efeitos visuais (opção Efeitos de transparência)", URL: "https://support.microsoft.com/en-us/accessibility/windows/make-it-easier-to-focus-on-tasks"}
+var srcWinPerfTips = tweaks.Source{Title: "Microsoft Support — Dicas para melhorar o desempenho do PC no Windows (efeitos visuais, apps na inicialização e em segundo plano)", URL: "https://support.microsoft.com/en-gb/windows/experience/performance-optimization/tips-to-improve-pc-performance-in-windows"}
+
+func lowRAM(f *facts.Facts) bool {
+	return f != nil && f.RAM.TotalBytes > 0 && f.RAM.TotalBytes <= 8<<30
+}
 
 func gpuTweaks() []*tweaks.Tweak {
 	return []*tweaks.Tweak{
@@ -188,7 +194,12 @@ func privacyTweaks() []*tweaks.Tweak {
 			Detail:   "Política AllowNewsAndInterests=0 em HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh. O painel usa processos WebView2 que ficam carregados na memória." + policyHomeNote,
 			Evidence: tweaks.EvHigh, Sources: []tweaks.Source{srcWidgets},
 			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootSignOut, Tags: []string{"privacidade", "ram"}, OneClick: true,
-			Recommend: policyRec(yes("libera memória e remove notícias em segundo plano")),
+			Recommend: policyRec(func(f *facts.Facts) tweaks.Recommendation {
+				if lowRAM(f) {
+					return tweaks.Rec(tweaks.RecYes, "com pouca RAM, remover os processos WebView2 dos Widgets dá folga real em segundo plano")
+				}
+				return tweaks.Rec(tweaks.RecYes, "libera memória e remove notícias em segundo plano")
+			}),
 			Ops: func(*facts.Facts) []tweaks.Op {
 				return []tweaks.Op{tweaks.Reg(`HKLM\SOFTWARE\Policies\Microsoft\Dsh`, "AllowNewsAndInterests", sys.DWord(0))}
 			},
@@ -295,6 +306,24 @@ func uiTweaks() []*tweaks.Tweak {
 				return []tweaks.Op{tweaks.Reg(`HKCU\Control Panel\Desktop`, "MenuShowDelay", sys.SZ("0"))}
 			},
 		},
+		{
+			ID: "ui.transparency.off", Category: "interface", Title: "Efeitos de transparência desligados",
+			Summary: "Desliga a transparência de janelas, barra de tarefas e menu Iniciar, sem desligar a suavização de fontes.",
+			Detail: "EnableTransparency = 0 em HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize (o mesmo botão de Configurações > Personalização > Cores / Acessibilidade > Efeitos visuais). " +
+				"A opção nas Configurações e a redução de efeitos visuais para melhorar a responsividade são documentadas pela Microsoft; o valor de Registro em si é observado pelo Windows e não foi medido em FPS pelo Axion. " +
+				"Não muda FPS em jogos em tela cheia; pode aliviar a composição da área de trabalho em GPUs integradas antigas ou PCs com pouca memória.",
+			Evidence: tweaks.EvLow, Sources: []tweaks.Source{srcTransparency, srcWinPerfTips},
+			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootSignOut, Tags: []string{"interface", "ram"}, OneClick: true,
+			Recommend: func(f *facts.Facts) tweaks.Recommendation {
+				if !discreteGPU(f) || lowRAM(f) {
+					return tweaks.Rec(tweaks.RecNeutral, "em GPU integrada ou pouca RAM, desativar transparências pode aliviar a composição da área de trabalho sem desligar a suavização de fontes (opcional)")
+				}
+				return tweaks.Rec(tweaks.RecNeutral, "preferência visual; não muda FPS em jogos em tela cheia")
+			},
+			Ops: func(*facts.Facts) []tweaks.Op {
+				return []tweaks.Op{tweaks.Reg(`HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, "EnableTransparency", sys.DWord(0))}
+			},
+		},
 	}
 }
 
@@ -307,7 +336,12 @@ func serviceTweaks() []*tweaks.Tweak {
 				"Não mexemos em serviços do Xbox (quebra Game Pass/controle), Spooler (impressão), IP Helper (chat de voz Xbox) nem Diagnóstico.",
 			Evidence: tweaks.EvLow, Sources: []tweaks.Source{srcServices},
 			Risk: tweaks.RiskSafe, Reboot: tweaks.RebootNone, Tags: []string{"ram"}, OneClick: true,
-			Recommend: neutral("ganho pequeno e seguro"),
+			Recommend: func(f *facts.Facts) tweaks.Recommendation {
+				if lowRAM(f) {
+					return tweaks.Rec(tweaks.RecNeutral, "ganho pequeno e seguro; ajuda a reduzir serviços ociosos em PCs com pouca RAM")
+				}
+				return tweaks.Rec(tweaks.RecNeutral, "ganho pequeno e seguro")
+			},
 			Ops: func(*facts.Facts) []tweaks.Op {
 				return []tweaks.Op{
 					tweaks.Svc("MapsBroker", sys.StartManual, false),

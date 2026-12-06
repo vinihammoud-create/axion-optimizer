@@ -232,6 +232,10 @@ NOVO NA 0.10.1 (modo Simples e Avançado, ajuda "?", quatro estados no diagnóst
   - O diagnóstico mostra o nome das otimizações, também das montadas para
     este PC (DNS, horário ativo, inicialização, perfis de jogo), nunca o
     código interno.
+  - Desativar efeitos de transparência do Windows (ajuste opcional voltado a
+    GPUs integradas ou PCs com 8 GB ou menos de RAM): grava
+    EnableTransparency=0 na chave Personalize da conta atual, exige sair e
+    entrar na conta do Windows e pode ser desfeito exatamente pelo Histórico.
 
 NOVO NA 0.10.0 (instalador, "não lido" no lugar de estado falso, desfazer por conta e fontes revistas)
   Instalador
