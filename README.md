@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão 0.10.1" src="https://img.shields.io/badge/vers%C3%A3o-0.10.1-3BA0FF">
+  <img alt="Versão 0.11.0" src="https://img.shields.io/badge/vers%C3%A3o-0.11.0-3BA0FF">
   <img alt="Windows 10 e 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-34D27B"></a>
   <img alt="Sem driver de kernel" src="https://img.shields.io/badge/driver%20de%20kernel-nenhum-FF7A1A">
@@ -35,7 +35,7 @@
 | **Sem driver, sem injeção, sem telemetria** | Não instala driver de kernel, não injeta nada no jogo nem desenha sobre ele, não roda PowerShell nem arquivos de lote e não envia dados. Usa só registro, WMI, a API do Windows e ferramentas do próprio Windows. |
 | **Mede antes e depois** | FPS, 1% e 0,1% low e engasgos pelo PresentMon, da Intel. A "Prova no seu PC" só mantém um ajuste se ele melhorar pelo critério do Axion; se não melhorar, desfaz sozinho. |
 | **O que ele recusa é público** | A página "O que não fazemos" lista ajustes populares que ficam de fora de propósito, cada um com o mecanismo, o motivo e a fonte. |
-| **Para quem joga e para quem não joga** | Perfis de jogo competitivo, jogo + live, trabalho, criação e programação. O perfil decide o que conta na nota e o que entra no 1 clique; nos perfis que não jogam, os atalhos de FPS e do CS2 saem do caminho. Notebook é tratado como notebook: na bateria, o Axion avisa antes de medir e não aplica o modo de energia. |
+| **Para quem joga e para quem não joga** | Perfis de jogo competitivo, jogo + live, trabalho, criação e programação — agora com reconhecimento automático do hardware na primeira abertura e **Plano para este PC** adaptativo (objetivos: Equilibrado, Máxima resposta, Silêncio/bateria ou Estabilidade). Notebook é tratado como notebook: diferencia bateria vs. tomada, detecta Modern Standby, protege contra sobrecarga em ≤ 8 GB de RAM e mede tempo de boot em Trabalho e Programação. |
 | **Simples ou Avançado** | O seletor no topo escolhe entre uma tela só (a nota, o que mais pesa e as recomendadas sem risco) e a interface completa. As explicações longas ficam atrás de um botão "?", e abrem só quando você pede. |
 
 ## O que ele faz
@@ -79,6 +79,12 @@ Cada linha mostra quatro sinais sem abrir nada:
 **Seleção em arquivo:** "Exportar seleção" salva a lista do que o Axion aplicou (só os identificadores, sem dados do PC); "Importar seleção" abre o plano com esses itens neste ou em outro PC, com as mesmas regras do 1 clique, e nada é aplicado sem você confirmar. O que fica de fora aparece com o motivo.
 
 <p align="center"><img src="docs/img/otimizar.png" width="860" alt="Página Otimizações com Exportar seleção e Importar seleção, as categorias e cada item recomendado com o estado, o risco e Não aplicado"></p>
+
+### Plano para este PC (adaptativo por máquina e objetivo)
+
+Em **Otimizar › Plano para este PC**, o Axion monta um plano específico para a anatomia lida do seu PC ou notebook (CPU/X3D, GPU dedicada, integrada ou híbrida Optimus, RAM e pressão instantânea, SSD/HDD, térmica, domínio/MDM e jogos detectados) combinada aos gargalos ativos e ao objetivo que você escolher na hora (**Equilibrado**, **Máxima resposta e fluidez**, **Silêncio, temperatura e bateria** ou **Estabilidade, limpeza e correções**). Itens bloqueados pelo próprio hardware ou sem leitura ficam protegidos, com ações guiadas fora do Registro.
+
+<p align="center"><img src="docs/img/plano-adaptativo.png" width="860" alt="Plano para este PC no modo Avançado: seletor de objetivo em quatro opções, anatomia detectada em chips, gargalos e plano recomendado personalizado"></p>
 
 Abra qualquer item para ver **como funciona, a evidência, o risco, o valor exato que vai mudar (e o atual) e as fontes**:
 
@@ -167,8 +173,8 @@ Na [página da versão mais recente](https://github.com/vinihammoud-create/axion
 
 | | Para quem | Como |
 |---|---|---|
-| **Instalador** `Axion-0.10.1-setup.exe` | Recomendado para a maioria | Instala em Arquivos de Programas, cria o atalho no menu Iniciar e aparece em Configurações > Aplicativos, de onde se desinstala. Antes de instalar, mostra o que o Axion faz e a licença. |
-| **ZIP portátil** `Axion-0.10.1-win64.zip` | Quem não quer instalar nada | Extraia numa pasta e abra o `Axion.exe`, mantendo os arquivos juntos. Para remover, apague a pasta. |
+| **Instalador** `Axion-0.11.0-setup.exe` | Recomendado para a maioria | Instala em Arquivos de Programas, cria o atalho no menu Iniciar e aparece em Configurações > Aplicativos, de onde se desinstala. Antes de instalar, mostra o que o Axion faz e a licença. |
+| **ZIP portátil** `Axion-0.11.0-win64.zip` | Quem não quer instalar nada | Extraia numa pasta e abra o `Axion.exe`, mantendo os arquivos juntos. Para remover, apague a pasta. |
 
 Nos dois casos, os dados ficam em `C:\ProgramData\Axion`.
 
@@ -185,11 +191,11 @@ O Axion ainda **não tem assinatura digital** (o projeto vai pedir a assinatura 
 1. **Confira o SHA-256** do arquivo baixado com o valor do `SHA256SUMS.txt` da mesma página da versão. Os dois comandos abaixo são do próprio Windows; use o que preferir:
 
    ```powershell
-   Get-FileHash .\Axion-0.10.1-setup.exe -Algorithm SHA256
+   Get-FileHash .\Axion-0.11.0-setup.exe -Algorithm SHA256
    ```
 
    ```bat
-   certutil -hashfile Axion-0.10.1-setup.exe SHA256
+   certutil -hashfile Axion-0.11.0-setup.exe SHA256
    ```
 
    Os 64 caracteres precisam ser iguais (maiúsculas e minúsculas não importam). Se forem diferentes, não abra o arquivo e baixe de novo pela página oficial.
@@ -253,7 +259,7 @@ O projeto não tem, nem no PC de desenvolvimento nem na nuvem de testes, jogo, p
 
 **Numa máquina real:** a versão 0.10.0 foi testada num notebook com Windows 10: instalar, analisar, aplicar, desfazer um item e desfazer tudo, e desinstalar. Um PC de jogos com placa de vídeo dedicada não foi testado.
 
-**Só no simulador:** as novidades da 0.10.1 (modo Simples e Avançado, ajuda "?", rótulos de certeza no diagnóstico, os quatro sinais e o Desfazer na linha, exportar e importar a seleção, e a leitura de PC de empresa ou escola) passam nos testes do PC simulado, mas ainda não foram conferidas numa máquina real. O mesmo vale para:
+**Só no simulador:** as novidades da 0.11.0 (Plano para este PC adaptativo, reconhecimento automático de hardware e sugestão de perfil, inteligência para ≤ 8 GB de RAM e transparência, Modern Standby e modo DC na bateria, medição de boot e diagnósticos Dev/iGPU) e da 0.10.1 (modo Simples e Avançado, ajuda "?", rótulos de certeza no diagnóstico, os quatro sinais e o Desfazer na linha, exportar e importar a seleção, e a leitura de PC de empresa ou escola) passam nos testes do PC simulado, mas ainda não foram conferidas numa máquina real. O mesmo vale para:
 
 - **Medição de FPS e relatório da partida** num jogo de verdade (com Vanguard, EAC ou BattlEye, o relatório da partida não foi testado).
 - **Perfil do driver NVIDIA** (leitura e correções).
