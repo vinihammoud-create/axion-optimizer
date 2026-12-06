@@ -142,6 +142,48 @@ O QUE ESTA VERSÃO FAZ
   - Perfil do driver NVIDIA: lê e, com desfazer exato, corrige ajustes do
     driver deixados por outros programas.
 
+NOVO NA 0.11.0 (Plano para este PC adaptativo, reconhecimento de hardware, notebook/Modern Standby, pouca RAM e medição de boot)
+  Plano para este PC (motor adaptativo)
+  - Nova aba Otimizar > Plano para este PC (e atalho no Início): em vez de
+    uma lista igual para qualquer máquina, o Axion lê a anatomia atual
+    (desktop ou notebook, bateria, GPU dedicada/integrada/híbrida Optimus,
+    capacidade e uso de RAM, SSD/HDD e espaço livre, sensores térmicos,
+    CPUs X3D de 2 CCDs, monitor, rede, domínio/MDM, anti-cheats e jogos) e
+    combina com os gargalos ativos, o perfil e o objetivo escolhido
+    (Equilibrado, Máxima resposta e fluidez, Silêncio/temperatura/bateria ou
+    Estabilidade/limpeza/correções).
+  - Mostra por que cada ajuste entra, separa os itens protegidos ou bloqueados
+    pelo próprio hardware/MDM/térmica, lista ações guiadas fora do Registro e
+    abre o plano padrão com confirmação e desfazer no Histórico.
+
+  Reconhecimento de hardware e sugestão de perfil
+  - Na primeira abertura, uma leitura leve isolada em processo filho identifica
+    desktop vs. notebook, vídeo dedicado vs. integrado, RAM e monitor, e já
+    pré-seleciona o perfil inicial mais provável — sempre livre para você
+    trocar.
+
+  Pouca RAM (<= 8 GB), notebook e perfis Trabalho / Programação / iGPU
+  - Fora de jogos, Trabalho e Programação ganham diagnóstico próprio quando a
+    RAM é apertada, com atalhos diretos para Inicialização e Widgets.
+  - Ajuste opcional "Desativar efeitos de transparência do Windows" (voltado a
+    GPUs integradas ou PCs com 8 GB ou menos de RAM): grava
+    EnableTransparency=0 na chave Personalize da conta atual, pede sair e
+    entrar na conta do Windows e desfaz exatamente pelo Histórico.
+  - Notebooks: detecção nativa de Modern Standby (S0ix), alerta quando o plano
+    está preso em Alto desempenho e opção segura para voltar o modo na bateria
+    ao Equilibrado sem tocar no modo da tomada.
+  - Medição real do tempo de inicialização (Diagnostics-Performance, evento 100)
+    nos perfis Trabalho e Programação; diagnósticos de WSL/virtualização com
+    pouca RAM, orientação informativa de Dev Drive (ReFS) no Windows 11 23H2+
+    e regras para GPUs integradas Intel e AMD.
+
+  Honestidade, interface e desempenho da coleta
+  - Qualquer ajuste com leitura falha (status "error") fica fora de todos os
+    planos e do 1 clique. Horário Ativo com falha de leitura vira não lido,
+    sem exibir -1:00.
+  - Eliminadas 3 consultas WMI duplicadas por análise; os chips de hardware
+    quebram linha em telas 1280x720 sem cortar no canto direito.
+
 NOVO NA 0.10.1 (modo Simples e Avançado, ajuda "?", quatro estados no diagnóstico, seleção em arquivo e PC de empresa)
   Exportar e importar a seleção
   - Em Otimizações, "Exportar seleção" salva num arquivo .json a lista das
@@ -232,10 +274,6 @@ NOVO NA 0.10.1 (modo Simples e Avançado, ajuda "?", quatro estados no diagnóst
   - O diagnóstico mostra o nome das otimizações, também das montadas para
     este PC (DNS, horário ativo, inicialização, perfis de jogo), nunca o
     código interno.
-  - Desativar efeitos de transparência do Windows (ajuste opcional voltado a
-    GPUs integradas ou PCs com 8 GB ou menos de RAM): grava
-    EnableTransparency=0 na chave Personalize da conta atual, exige sair e
-    entrar na conta do Windows e pode ser desfeito exatamente pelo Histórico.
 
 NOVO NA 0.10.0 (instalador, "não lido" no lugar de estado falso, desfazer por conta e fontes revistas)
   Instalador

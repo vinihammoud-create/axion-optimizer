@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## 0.11.0
+
+Versão de teste, ainda sem assinatura digital. Windows 10 ou 11 de 64 bits, com conta de administrador.
+
+**Instalar ou atualizar**
+
+- Baixe `Axion-0.11.0-setup.exe` (ou o ZIP portátil `Axion-0.11.0-win64.zip`) e confira o SHA-256 com o `SHA256SUMS.txt` desta página (PowerShell: `Get-FileHash .\Axion-0.11.0-setup.exe`).
+- Vindo da 0.10.x ou da 0.9.1: instale por cima. O histórico em `C:\ProgramData\Axion` continua valendo, e o que já foi aplicado ainda pode ser desfeito.
+- Desinstalar não desfaz os ajustes. Para voltar ao que era, use **Histórico › Desfazer tudo** antes de desinstalar.
+
+**O que mudou**
+
+- **Plano para este PC (motor adaptativo):** nova aba **Otimizar › Plano para este PC** (`#/plano`) que analisa a anatomia real de cada PC ou notebook (forma, CPU/X3D, GPU dedicada/integrada/híbrida Optimus, RAM e pressão ao vivo, SSD/HDD e espaço livre, térmica, monitor, rede, domínio/MDM, anti-cheats e jogos instalados) e gera um plano dinâmico cruzando **máquina × gargalos × perfil ativo × objetivo escolhido** (`Equilibrado`, `Máxima resposta e fluidez`, `Silêncio, temperatura e bateria` ou `Estabilidade, limpeza e correções`), com proteções explícitas, ações guiadas fora do Registro e roteiro de verificação.
+- **Reconhecimento automático de hardware e sugestão de perfil:** na primeira abertura, uma coleta rápida isolada em processo filho classifica a máquina antes da escolha manual e sugere o perfil inicial coerente (ex.: Trabalho em notebook modesto com vídeo integrado e pouca RAM).
+- **Inteligência para pouca RAM (`<= 8 GB`) e hardware modesto:** diagnósticos dedicados fora de jogos para Trabalho e Programação, justificativas sensíveis a pouca RAM e novo ajuste opcional **Desativar efeitos de transparência do Windows** (`ui.transparency.off`, gravando `EnableTransparency=0` com desfazer exato e pedido de sair e entrar na conta).
+- **Notebook completo (bateria vs. tomada + Modern Standby):** detecção nativa de Modern Standby (`GetPwrCapabilities`), controle separado do modo de energia na bateria (`power.mode.battery.balanced` mantendo o modo da tomada intacto) e alerta quando o notebook usa plano de alto consumo.
+- **Profundidade em Trabalho, Programação e iGPU:** medição real do tempo de inicialização (Visualizador de Eventos, ID 100) na Avaliação completa para perfis fora de jogo, diagnósticos de WSL/virtualização com pouca RAM, orientação informativa sobre Dev Drive (ReFS) no Windows 11 23H2+ e regras dedicadas para GPUs integradas Intel e AMD.
+- **Honestidade de leitura, layout e desempenho:** qualquer otimização com leitura falha (`status == "error"`) fica fora dos planos e do 1 clique; Horário Ativo com falha de política passa a não lido (sem `-1:00`); eliminadas 3 consultas WMI duplicadas por análise; chips de hardware quebram linha sem corte em `1280×720`; e endurecimento de log, limpeza de arquivos, TXID DNS e timeout no servidor de preview.
+
+**Testado só no simulador:** todas as novidades da 0.11.0 (Plano para este PC, sugestão automática de perfil, regras de pouca RAM e transparência, modo na bateria/Modern Standby, medição de boot e diagnósticos de Programação/iGPU) passam nos testes sobre o PC simulado (`mocksys`), ainda sem validação em hardware real. A 0.10.0 foi testada num notebook real com Windows 10.
+
+O detalhe de cada mudança está no [`build/LEIA-ME.txt`](build/LEIA-ME.txt), que também vai dentro do pacote.
+
 ## 0.10.1
 
 Versão de teste, ainda sem assinatura digital. Windows 10 ou 11 de 64 bits, com conta de administrador.
